@@ -1,4 +1,4 @@
-<h1 align="center">超级纸片马里奥 · PC 原生版中文适配工具</h1>
+<h1 align="center">超级纸片马里奥 · PC 版中文适配</h1>
 
 <p align="center">
   将已有的 Wii 汉化资源转换成 <a href="https://github.com/josiahg2502-glitch/NewSuperPaperBros">New Super Paper Bros.</a> 简体中文模组
@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="screenshots/dialogue.png"><img src="screenshots/dialogue.png" width="100%" alt="峡谷镇的居民对话，中文分两行显示，右下角有翻页提示"></a>
+  <a href="screenshots/dialogue.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@afd62e6b79c65c62efab22912c5031a69791239c/screenshots/dialogue.png" width="100%" alt="峡谷镇的居民对话，中文分两行显示，右下角有翻页提示"></a>
 </p>
 
 <table>
@@ -21,12 +21,12 @@
     <th width="50%">读档确认 · 中文操作按钮</th>
   </tr>
   <tr>
-    <td width="50%"><a href="screenshots/menu.png"><img src="screenshots/menu.png" width="100%" alt="暂停菜单中的角色、精灵、道具和属性说明"></a></td>
-    <td width="50%"><a href="screenshots/confirm.png"><img src="screenshots/confirm.png" width="100%" alt="读取数据 1 的提示框和底部中文按钮"></a></td>
+    <td width="50%"><a href="screenshots/menu.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@afd62e6b79c65c62efab22912c5031a69791239c/screenshots/menu.png" width="100%" alt="暂停菜单中的角色、精灵、道具和属性说明"></a></td>
+    <td width="50%"><a href="screenshots/confirm.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@afd62e6b79c65c62efab22912c5031a69791239c/screenshots/confirm.png" width="100%" alt="读取数据 1 的提示框和底部中文按钮"></a></td>
   </tr>
 </table>
 
-以上为 PC 版实机截图，点击可放大。适配范围包括 **8,527 条文本、2,039 个字形**，以及存档选择、命名和暂停菜单。启动器、PC 设置和部分图片仍为英文。
+点击图片放大，或[查看全部截图](screenshots/)。适配范围包括 **8,527 条文本、2,039 个字形**，以及存档选择、命名和暂停菜单。启动器、PC 设置和部分图片仍为英文。
 
 ## 安装
 
