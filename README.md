@@ -28,6 +28,8 @@
 
 点击图片放大，或[查看全部截图](screenshots/)。适配范围包括 **8,527 条文本、2,039 个字形**，以及存档选择、命名和暂停菜单。启动器、PC 设置和部分图片仍为英文。
 
+> 本项目仅分享个人移植成果，按现状提供，不承诺后续维护、版本适配或技术支持。欢迎自行研究和修改。
+
 ## 安装
 
 **先准备好下列三项。** 工具包只含转换工具和插件，游戏和汉化资源需自行提供。整个转换过程可离线完成。
@@ -106,9 +108,9 @@ engine/UserData/mods/SPM-ZH/
 
 在 Mods 页取消勾选 `SPM-ZH` 并重启即可恢复英文。再次生成时可加 `--output "D:\Temp\new-build"` 指定新目录。生成器不会覆盖已有模组。更新时先将旧版完整移出 `mods`，避免混用插件和字形表。
 
-**如何反馈问题？**
+**游戏内文字显示异常怎么办？**
 
-尚未逐章通关，商店、小游戏、烹饪等动态文本仍可能有排版或占位符问题。请先单独启用本模组，再到 [Issues](https://github.com/nosnakeob/NewSuperPaperBros-ZH/issues) 提供版本、所在章节、复现步骤和出错文件名。请勿上传游戏文件或个人存档。
+尚未逐章通关，商店、小游戏、烹饪等动态文本仍可能有排版或占位符问题。可先停用其他模组，核对引擎版本和模组目录。如果仍有异常，取消勾选本模组并重启即可恢复英文。
 
 ## 开发与构建
 
@@ -131,11 +133,13 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --com
 
 [build.py](build.py) 按照美版键名和出现顺序对齐 10 个文本文件中的消息，保留重复条目，按美版事件调用约定转换数字及物品占位符。它从本地 BFN 字库构建一张双向映射，用不重叠的前缀和后缀字节表示中文字符。
 
-[zh.c](zh.c) 通过上游模组 API 让前缀占零宽度，在后缀到达时返回完整字形。插件将较大的字库放到备用内存堆，绘制文字时把采样高度从 256 调为 1024，随后恢复原值。相关背景见 [上游字体兼容问题 #67](https://github.com/josiahg2502-glitch/NewSuperPaperBros/issues/67)。
+[zh.c](zh.c) 通过上游模组 API 让前缀占零宽度，在后缀到达时返回完整字形。插件将较大的字库放到备用内存堆，绘制文字时把采样高度从 256 调为 1024，随后恢复原值。
 
 </details>
 
 ## English
+
+This project is shared as-is for reference. Ongoing maintenance, compatibility updates and technical support are not guaranteed. Feel free to fork and adapt it.
 
 An unofficial Simplified Chinese localization adapter for New Super Paper Bros. v1.0.8 on Windows x64. Supply your own imported US Rev 0 game (R8PE01) and extracted Chinese fan translation resources (R8PC01).
 
