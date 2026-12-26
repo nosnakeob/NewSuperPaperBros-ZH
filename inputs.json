@@ -1,0 +1,30 @@
+{
+  "game": {
+    "msg/US/global.txt": "2b3ff5f4f8c3be62c853b82e6afa134b7a132dde459df237740a5866c0f6e4dc",
+    "msg/US/machi.txt": "3396b144d6529009a3b375e3fe37e1017a6f67cdf67bc4e7b326fe3c12c2e49d",
+    "msg/US/stg1.txt": "f16ad44525127c9b2723bc0024532302d59c5f7adcb87405181b885903322384",
+    "msg/US/stg2.txt": "da76eba95ca3678294a29abd831dac539b5c53d07bfb90f4896c3f93b84c9f6e",
+    "msg/US/stg3.txt": "2c0d6fdf5000ffaa778fd59d358bb347b8a1168950049ba16800cbb2efdd125c",
+    "msg/US/stg4.txt": "ab112ee21d39d463e98bd469f1757b65dbb530f46b0b072d38a91063ee6bd379",
+    "msg/US/stg5.txt": "6869755396483b755700c62151bcfcf6956e0aece96fe2e832a1c26c41fdd266",
+    "msg/US/stg6.txt": "c09b2ffeeb2373e2fc8259e1ee2728cb11f151ff4ec47d5205f44527937d6383",
+    "msg/US/stg7.txt": "70f676735935669faef7e21a8dc53dd84bcd16c2320c8ab2906aa236c5fa74fe",
+    "msg/US/stg8.txt": "bd31c40b27f4b99316f2911dc504210efa63730365a0e5f09635ef45681cc47c"
+  },
+  "zh": {
+    "msg/JP/global.txt": "4443c3ec584895d8d1d88e8fbf8b579a527f31611a7ca46ab8d9a087f2b48a7d",
+    "msg/JP/machi.txt": "6654d57b24c2145b25ff769dc45cef5b22702dc78ee4f85fcdfceeafec80ebf1",
+    "msg/JP/stg1.txt": "9630a187ec3d0ac8895c0e95b32fafa9752ab59989e0fc4254bfcbb6e74daafd",
+    "msg/JP/stg2.txt": "c025b5cb0fd3439772c400e434777f1a43d485d674bd08be7e74b1b41c985f29",
+    "msg/JP/stg3.txt": "675ae5a99cf34109478cdb94a96fdf8a11abaad24c4ad3a5be85d2c2218101b1",
+    "msg/JP/stg4.txt": "166fb786bf6e179a252fc1e8cbe73ad3d65270df51bcec787c6b5f7309e3fc74",
+    "msg/JP/stg5.txt": "b6255fbc85216c4ca9b806a2841b7bdbbeb67496581a0daa602ecc80763915fc",
+    "msg/JP/stg6.txt": "599be9c72723e1dfa4f2b805fc10f68fec4290e0716ffaa08cabe970fe500d2d",
+    "msg/JP/stg7.txt": "b394e12461bbbbf16348a846f4b309f11924298dbb1ef79e6107c8130ab1ba07",
+    "msg/JP/stg8.txt": "cf6db30981db0b133e8c709dee9977d5450f4aea11cae2bc3e6c57340584f99d",
+    "font/papermarioset_JPN.bfn": "a0944e4cee02cf467fc25500b6694d94c351485656ea45170d18e0d953a21651",
+    "win/jp/filesel.tpl": "c9b4bcb6b0a0a42fd0722c9bcfff86f23f6035031452a91d558a96fd33791909",
+    "win/jp/nameent.tpl": "4bd95f49f68b487c59a12a07aab39d7fe4c54034c23137c6969eba4d49ed6985",
+    "win/jp/pause.tpl": "451563ff27db2a98529cd95bb792e3ce46a9bc5d2be25f056ef8c3f56ac791d7"
+  }
+}
