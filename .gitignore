@@ -1,0 +1,10 @@
+# Keep all local game and build data out of version control.
+*
+!/.gitignore
+!/.gitattributes
+!/LICENSE
+!/README.md
+!/build.py
+!/test_build.py
+!/inputs.json
+!/zh.c
