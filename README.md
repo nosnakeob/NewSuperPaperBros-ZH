@@ -28,7 +28,7 @@
 
 点击图片放大，或[查看全部截图](screenshots/)。适配范围包括 **8,527 条文本、2,039 个字形**，以及存档选择、命名和暂停菜单。启动器、PC 设置和部分图片仍为英文。
 
-> 本项目仅分享个人移植成果，按现状提供，不承诺后续维护、版本适配或技术支持。欢迎自行研究和修改。
+> 这个项目主要是分享我做的汉化移植。对于影响正常游玩的问题，我会视情况考虑修复。
 
 ## 安装
 
@@ -139,7 +139,7 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --com
 
 ## English
 
-This project is shared as-is for reference. Ongoing maintenance, compatibility updates and technical support are not guaranteed. Feel free to fork and adapt it.
+I’m sharing this port for others to use and build on. I’ll consider fixing bugs that interfere with gameplay on a case-by-case basis.
 
 An unofficial Simplified Chinese localization adapter for New Super Paper Bros. v1.0.8 on Windows x64. Supply your own imported US Rev 0 game (R8PE01) and extracted Chinese fan translation resources (R8PC01).
 
