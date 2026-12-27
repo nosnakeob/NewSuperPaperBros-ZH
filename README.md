@@ -7,12 +7,13 @@
 <p align="center">
   <strong><a href="https://github.com/nosnakeob/NewSuperPaperBros-ZH/releases/latest/download/SPM-ZH-windows-x64.zip">下载 Windows x64 工具包</a></strong>
   · <a href="#安装">安装指南</a>
+  · <a href="#大字模式">大字模式</a>
   · <a href="#常见问题">常见问题</a>
   · <a href="#english">English</a>
 </p>
 
 <p align="center">
-  <a href="screenshots/dialogue.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@afd62e6b79c65c62efab22912c5031a69791239c/screenshots/dialogue.png" width="100%" alt="峡谷镇的居民对话，中文分两行显示，右下角有翻页提示"></a>
+  <a href="screenshots/dialogue.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@16c7754ee565df9836572b8ea7bc7f06d31edf95/screenshots/dialogue.png" width="100%" alt="峡谷镇的居民对话，24×24 字库，长句完整显示在对话框内"></a>
 </p>
 
 <table>
@@ -21,12 +22,14 @@
     <th width="50%">读档确认 · 中文操作按钮</th>
   </tr>
   <tr>
-    <td width="50%"><a href="screenshots/menu.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@afd62e6b79c65c62efab22912c5031a69791239c/screenshots/menu.png" width="100%" alt="暂停菜单中的角色、精灵、道具和属性说明"></a></td>
-    <td width="50%"><a href="screenshots/confirm.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@afd62e6b79c65c62efab22912c5031a69791239c/screenshots/confirm.png" width="100%" alt="读取数据 1 的提示框和底部中文按钮"></a></td>
+    <td width="50%"><a href="screenshots/menu.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@16c7754ee565df9836572b8ea7bc7f06d31edf95/screenshots/menu.png" width="100%" alt="暂停菜单中的角色、精灵、道具和属性说明"></a></td>
+    <td width="50%"><a href="screenshots/confirm.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@16c7754ee565df9836572b8ea7bc7f06d31edf95/screenshots/confirm.png" width="100%" alt="读取数据 1 的提示框和底部中文按钮"></a></td>
   </tr>
 </table>
 
-点击图片放大，或[查看全部截图](screenshots/)。适配范围包括 **8,527 条文本、2,039 个字形**，以及存档选择、命名和暂停菜单。启动器、PC 设置和部分图片仍为英文。
+以上实机截图使用 **24×24 大字模式**，字体为微软雅黑粗体。[按截图效果生成](#大字模式) · [查看原图](screenshots/)
+
+默认保留 16×16 原字库。适配范围包括 **8,527 条文本、2,039 个字形**，以及存档选择、命名和暂停菜单。启动器、PC 设置和部分图片仍为英文。
 
 ## 安装
 
@@ -36,7 +39,7 @@
 | --- | --- | --- |
 | [PC 原生版](https://github.com/josiahg2502-glitch/NewSuperPaperBros/releases/tag/v1.0.8) | Windows x64 v1.0.8，已导入美版 `R8PE01 Rev 0` | `--game` 指向同时包含 `Disc` 和 `engine` 的安装目录 |
 | Wii 汉化资源 | `R8PC01`，基于日版的汉化 | `--zh` 指向包含 `font`、`msg`、`win` 的 `files` 目录 |
-| Python | 推荐 3.12 | 在 PowerShell 运行 `python --version` 检查，无需安装第三方包 |
+| Python | 推荐 3.12 | 在 PowerShell 运行 `python --version` 检查，只有使用本地字体重绘时才需安装 Pillow |
 
 <details>
 <summary>只有 Wii 汉化镜像？展开查看需要导出的文件</summary>
@@ -68,22 +71,22 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files"
 
 看到 `Built` 后，在当前目录下找到 **`out\SPM-ZH`**。默认使用 16×16 字库，不会改动游戏文件或存档。
 
-#### 可选的 24×24 大字
+#### 大字模式
 
-**想直接放大原字库**，在生成命令中加 `--font-size 24` 即可。仍然传入原始 R8PC01 资源，无需额外下载字体或安装 Python 包。
+**直接放大原字库到 24×24**，在生成命令中加 `--font-size 24` 即可。仍然传入原始 R8PC01 资源，无需额外下载字体或安装 Python 包。
 
 ```powershell
 python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --font-size 24 --output "out24"
 ```
 
-**想让笔画更清晰**，可以用本地中文字体重绘。需额外安装 Pillow，并从 [SuperPaperMarioChsLocalizationRevise 的 acg_hanhuazu 目录](https://github.com/Qi-Busiyi-Hanhuazu/SuperPaperMarioChsLocalizationRevise/blob/f110bc7e448212634d1b0aae8a2bd9fed4f079d4/acg_hanhuazu/char_list.txt) 保存原始 `char_list.txt`。保留开头的空格和原有顺序。将字符表放到工具包目录，再运行以下命令。示例使用 Windows 本机的微软雅黑粗体，可替换为你有权使用的中文字体。
+**要得到截图中的效果**，可用本地中文字体重绘 24×24 字库。需额外安装 Pillow，并从 [SuperPaperMarioChsLocalizationRevise 的 acg_hanhuazu 目录](https://github.com/Qi-Busiyi-Hanhuazu/SuperPaperMarioChsLocalizationRevise/blob/f110bc7e448212634d1b0aae8a2bd9fed4f079d4/acg_hanhuazu/char_list.txt) 保存原始 `char_list.txt`。保留开头的空格和原有顺序。将字符表放到工具包目录，再运行以下命令。示例使用 Windows 本机的微软雅黑粗体，可替换为你有权使用的中文字体。
 
 ```powershell
 python -m pip install Pillow
 python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --font-size 24 --ttf "$env:WINDIR\Fonts\msyhbd.ttc" --charset ".\char_list.txt" --output "out24-ttf"
 ```
 
-两种方式都生成三页字库，输出分别在 `out24\SPM-ZH` 和 `out24-ttf\SPM-ZH`。重绘时缺少的字形会回退到放大的原字形。字格为 24×24，常规汉字前进宽度为 19 像素，以便容纳较长的对话。请保留原始 BFN 和配套文本，工具不直接导入其他编辑器生成的 BFN 或改版文本。
+两种方式都生成三页字库，输出分别在 `out24\SPM-ZH` 和 `out24-ttf\SPM-ZH`。重绘时缺少的字形会回退到放大的原字形。字格为 24×24，常规汉字每字占 19 像素宽，以便容纳较长的对话。请保留原始 BFN 和配套文本，工具不直接导入其他编辑器生成的 BFN 或改版文本。
 
 ### 3. 复制并启用
 
@@ -164,7 +167,7 @@ An unofficial Simplified Chinese localization adapter for New Super Paper Bros. 
 2. Run `python build.py --game <PC-root> --zh <extracted-files-directory>` in the extracted kit folder.
 3. Copy the complete `out/SPM-ZH` folder into `engine/UserData/mods`, enable it and restart. Source builds require `--compile` in the VS 2022 x64 Native Tools prompt.
 
-For larger text, add `--font-size 24`. This scales your original font into three pages. To redraw the glyphs instead, install Pillow and also pass `--ttf <local-font>` and `--charset <ACG-char_list.txt>` as shown above. Move any previous mod outside the mods folder before installing the new one.
+The screenshots show the 24×24 option with Microsoft YaHei Bold. For larger text, add `--font-size 24`. This scales your original font into three pages. To redraw the glyphs instead, install Pillow and also pass `--ttf <local-font>` and `--charset <ACG-char_list.txt>` as shown above. Move any previous mod outside the mods folder before installing the new one.
 
 ## 致谢与许可
 
