@@ -54,11 +54,27 @@ class FontTests(unittest.TestCase):
             page, cell = divmod(i, 882)
             y, x = divmod(cell, 21)
             start = 12384 + page * 262144 + y * 6144 + x * 96
-            for offset in (start, start + 2048, start + 4096):
-                self.assertEqual(font[offset:offset + 64], bytes([value * 17]) * 64, i)
-                self.assertEqual(font[offset + 64:offset + 96],
-                                 bytes([value * 17, value * 16, 0, 0]) * 8, i)
+            for row in range(24):
+                offset = start + (row // 8) * 2048 + (row % 8) * 4
+                line = b"".join(font[offset + j:offset + j + 4] for j in (0, 32, 64))
+                ink = value if 3 <= row <= 22 else 0
+                self.assertEqual(line, bytes([ink * 17]) * 9 + bytes([ink * 16, 0, 0]), (i, row))
             self.assertEqual(font[77 + 2 * i], 19 if i < 2039 else 0)
+
+    def test_top_and_bottom_strokes_survive_draw_inset(self):
+        source = bytearray(synthetic_font())
+        # Two isolated horizontal strokes on opposite edges of the first cell.
+        for y in range(16):
+            pos = 12384 + (y // 8) * 2048 + (y % 8) * 4
+            for block in (pos, pos + 32):
+                source[block:block + 4] = bytes([255 if y in (0, 15) else 0]) * 4
+        font, _, _ = build.font_data(source, 24)
+        rows = [font[12384 + y // 8 * 2048 + y % 8 * 4] for y in range(24)]
+        self.assertEqual(rows[:3], [0, 0, 0])
+        self.assertEqual(rows[23], 0)
+        self.assertGreaterEqual(rows[3] >> 4, 12)
+        self.assertGreaterEqual(rows[22] >> 4, 12)
+        self.assertEqual(rows[10], 0)
 
     def test_long_dialogue_fits_without_changing_page_controls(self):
         font, _, _ = build.font_data(synthetic_font(), 24)

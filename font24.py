@@ -95,6 +95,33 @@ def fit_width(tile, width):
     return result
 
 
+def fit_height(tile):
+    """US DrawPos skips rows 0 and 1. Leave rows 2 and 23 clear for filtering."""
+    rows = [y for y in range(24) if any(tile[y * 24:(y + 1) * 24])]
+    if not rows:
+        return tile
+    top, bottom = rows[0], rows[-1]
+    height = bottom - top + 1
+    result = bytearray(576)
+    if height <= 20:
+        # Translate the baseline one pixel down. Preserve punctuation and
+        # descenders instead of vertically centering each ink box.
+        start = max(3, min(top + 1, 23 - height))
+        result[start * 24:(start + height) * 24] = tile[top * 24:(bottom + 1) * 24]
+    else:
+        # Interpolate tall glyphs with both endpoints fixed so the first
+        # and last strokes survive even if they are a single pixel thick.
+        for y in range(20):
+            dy, weight = divmod(y * (height - 1), 19)
+            src = (top + dy) * 24
+            dst = (3 + y) * 24
+            for x in range(24):
+                a = tile[src + x]
+                b = tile[src + 24 + x] if weight else a
+                result[dst + x] = a + ((b - a) * weight + 9) // 19
+    return result
+
+
 def write_tile(font, index, pixels):
     page, cell = divmod(index, COLS * ROWS)
     row, col = divmod(cell, COLS)
@@ -126,7 +153,7 @@ def enlarge(source, count, ttf=None, charset=None):
             fallbacks += 1
             tile = scale_tile(source, i)
         font[pos:pos + 2] = bytes((0, width))
-        write_tile(font, i, fit_width(tile, width))
+        write_tile(font, i, fit_height(fit_width(tile, width)))
     if render:
         print(f"Rendered {count - fallbacks} cells from font, scaled {fallbacks} from BFN")
     return font
