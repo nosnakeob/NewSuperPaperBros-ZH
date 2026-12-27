@@ -6,13 +6,16 @@
 #include <windows.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <string.h>
 #include "spm_mod_api.h"
 
 enum { GLYPHS = 2039, LEAD_BLANK = 2039, METRIC_BLANK = 2040, FONT_SIZE = 274528 };
+enum { PAGE_BYTES = 512 * 1024 / 2, PAGE_CELLS = (512 / 24) * (1024 / 24),
+       PAGES = 3, LARGE_SIZE = FONT_SIZE + (PAGES - 1) * PAGE_BYTES, TEXOBJ_SIZE = 32 };
 static const SpmModApi *api;
 static uint16_t glyphs[GLYPHS];
-static uint32_t draw_start;
-static int pending = -1, loaded;
+static uint32_t alloc, draw_start, init_tex, load_tex, font_base, objects, active_page;
+static int pending = -1, loaded, large_font;
 
 static int read_table(const char *folder) {
     wchar_t path[4096];
@@ -22,7 +25,10 @@ static int read_table(const char *folder) {
     if (wcscat_s(path, 4096, L"/glyphs.bin")) return 0;
     FILE *file = NULL;
     if (_wfopen_s(&file, path, L"rb")) return 0;
-    /* Little-endian uint16_t on Windows x64. */
+    /* Legacy tables are untagged little-endian uint16_t on Windows x64. */
+    char tag[4];
+    large_font = fread(tag, 1, 4, file) == 4 && !memcmp(tag, "ZH24", 4);
+    if (!large_font) rewind(file);
     int ok = fread(glyphs, 1, sizeof glyphs, file) == sizeof glyphs && fgetc(file) == EOF;
     fclose(file);
     if (!ok) return 0;
@@ -38,11 +44,43 @@ static int read_table(const char *folder) {
 static int font_storage(SpmCpu *cpu, void *user) {
     (void)user;
     uint32_t *r = api->gpr(cpu);
-    if (!loaded && r[3] == 0 && r[4] == FONT_SIZE) {
+    uint32_t font_size = large_font ? LARGE_SIZE : FONT_SIZE;
+    if (!loaded && r[3] == 0 && r[4] == font_size) {
         r[3] = 4; /* spare MEM1 heap on US Rev 0 */
         loaded = 1;
         api->log("SPM-ZH: font heap selected");
+        if (large_font) {
+            /* Keep texture objects in our allocation, beyond the DVD read. */
+            r[4] += PAGES * TEXOBJ_SIZE;
+            font_base = api->call_original(cpu, alloc);
+            return 1;
+        }
     }
+    return 0;
+}
+
+/* US DrawPos already wraps rows modulo GLY1.rows, but never changes pages.
+ * Switch the texture at draw time, not when measuring/decoding the string. */
+static int font_page(SpmCpu *cpu, void *user) {
+    (void)user;
+    if (!font_base) return 0;
+    uint32_t *r = api->gpr(cpu);
+    uint32_t glyph = r[3] & 0xffff;
+    if (glyph >= GLYPHS) return 1; /* zero-width prefix or setup-only cell */
+    uint32_t page = glyph / PAGE_CELLS;
+    if (page == active_page) return 0;
+    if (!objects) {
+        objects = font_base + LARGE_SIZE;
+        uint32_t pixels = objects - PAGES * PAGE_BYTES;
+        for (uint32_t i = 0; i < PAGES; ++i) {
+            uint32_t args[] = {objects + i * TEXOBJ_SIZE, pixels + i * PAGE_BYTES,
+                               512, 1024, 0, 0, 0, 0}; /* I4, clamp, no mipmaps */
+            api->call(cpu, init_tex, args, 8);
+        }
+    }
+    uint32_t args[] = {objects + page * TEXOBJ_SIZE, 0};
+    api->call(cpu, load_tex, args, 2);
+    active_page = page;
     return 0;
 }
 
@@ -77,6 +115,7 @@ static int font_matrix(SpmCpu *cpu, void *user) {
     (void)user;
     if (!loaded) return 0;
     uint32_t addr = api->gpr(cpu)[2] - 0x35dc;
+    active_page = 0; /* DrawStart binds the game's original first texture. */
     float scale = api->read_f32(addr);
     if (scale != 1.0f / 256) return 0;
     api->write_f32(addr, 1.0f / 1024);
@@ -92,9 +131,16 @@ SPM_MOD_EXPORT int spm_mod_init(const SpmModApi *a) {
         return 0;
     }
     api = a;
-    uint32_t alloc = a->find_function("__memAlloc");
+    alloc = a->find_function("__memAlloc");
     uint32_t map = a->find_function("JUTFont_CodeToGlyph");
     draw_start = a->find_function("JUTFont_DrawStart");
+    if (large_font) {
+        uint32_t draw = a->find_function("_JUTFont_DrawPos");
+        init_tex = a->find_function("GXInitTexObj");
+        load_tex = a->find_function("GXLoadTexObj");
+        if (!draw || !init_tex || !load_tex || !a->hook(draw, font_page, NULL)) return 0;
+        a->log("SPM-ZH: 24x24 font, 3 pages");
+    }
     return alloc && map && draw_start &&
            a->hook(draw_start, font_matrix, NULL) &&
            a->hook(map, decode, NULL) &&

@@ -54,7 +54,7 @@ def wire_table(mapping):
     return table, {code: inverse[glyph] for code, glyph in mapping.items()}
 
 
-def font_data(original):
+def font_data(original, font_size=16, ttf=None, charset=None):
     if len(original) != 274528 or original[:8] != b"FONTbfn1":
         raise ValueError("Unsupported BFN")
     mapping = dict(struct.iter_unpack(">HH", original[4176:4176 + GLYPHS * 4]))
@@ -66,7 +66,14 @@ def font_data(original):
     for offset in (74, 12362):
         struct.pack_into(">H", font, offset, GLYPHS + 1)
     font[4154:4158] = bytes(4)
-    return font, struct.pack(f"<{GLYPHS}H", *table), encoding
+    packed = struct.pack(f"<{GLYPHS}H", *table)
+    if font_size == 24:
+        from font24 import enlarge
+        font = enlarge(font, GLYPHS, ttf, charset)
+        packed = b"ZH24" + packed
+    elif font_size != 16 or ttf or charset:
+        raise ValueError("Custom fonts require --font-size 24")
+    return font, packed, encoding
 
 
 def encode(data, mapping):
@@ -152,8 +159,8 @@ def convert(us, zh, mapping):
     return buf, len(rows)
 
 
-def generate(us, zh):
-    font, table, mapping = font_data(zh["font/papermarioset_JPN.bfn"])
+def generate(us, zh, font_size=16, ttf=None, charset=None):
+    font, table, mapping = font_data(zh["font/papermarioset_JPN.bfn"], font_size, ttf, charset)
     output = {"glyphs.bin": table, "files/font/papermarioset_US.bfn": font}
     total = 0
     for path, original in us.items():
@@ -172,7 +179,7 @@ def plugin(game, work, compile_source):
         path = HERE / "zh.dll"
         if not path.is_file():
             raise ValueError("Missing zh.dll. Use the release kit or --compile in an x64 Native Tools prompt.")
-        return checked(path, "7d3928af9ba5857cb18ff1c6c84b7acd8cc8efaeee99fcc7002f1b8e0aa6d61f")
+        return checked(path, "9844cdf688a19f74d90e2d944ef91dcec5c59526506cb4eb0426e254bd26aa98")
     checked(game / "mod-sdk/spm_mod_api.h", SDK)
     compiler = shutil.which("cl.exe")
     if not compiler:
@@ -183,12 +190,12 @@ def plugin(game, work, compile_source):
     return (work / "zh.dll").read_bytes()
 
 
-def build(game, zh, output, compile_source=False, check=False):
+def build(game, zh, output, compile_source=False, check=False, font_size=16, ttf=None, charset=None):
     target = output / "SPM-ZH"
     if not check and target.exists():
         raise ValueError(f"Refusing to overwrite {target}. Choose a new --output directory.")
-    data = generate(*load_inputs(game, zh))
-    print("OK: 10 message files, 8527 entries, 2039 glyphs, 3 menu resources")
+    data = generate(*load_inputs(game, zh), font_size, ttf, charset)
+    print(f"OK: 10 message files, 8527 entries, 2039 glyphs ({font_size}x{font_size}), 3 menu resources")
     if check:
         return
     output.mkdir(parents=True, exist_ok=True)
@@ -210,9 +217,14 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("out"), help="Parent of SPM-ZH")
     parser.add_argument("--check", action="store_true", help="Validate and convert in memory only")
     parser.add_argument("--compile", action="store_true", help="Compile zh.c with MSVC x64")
+    parser.add_argument("--font-size", type=int, choices=(16, 24), default=16,
+                        help="Glyph cell size (default: 16). 24 uses three texture pages.")
+    parser.add_argument("--ttf", type=Path, help="Optional local font for 24px mode (requires Pillow)")
+    parser.add_argument("--charset", type=Path, help="ACG char_list.txt matching the original BFN, for --ttf")
     args = parser.parse_args()
     try:
-        build(args.game.resolve(), args.zh.resolve(), args.output.resolve(), args.compile, args.check)
+        build(args.game.resolve(), args.zh.resolve(), args.output.resolve(), args.compile, args.check,
+              args.font_size, args.ttf, args.charset)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Error: {exc}")
 

@@ -66,11 +66,28 @@ files/
 python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files"
 ```
 
-看到 `Built` 后，在当前目录下找到 **`out\SPM-ZH`**。默认输出不会改动游戏文件或存档。
+看到 `Built` 后，在当前目录下找到 **`out\SPM-ZH`**。默认使用 16×16 字库，不会改动游戏文件或存档。
+
+#### 可选的 24×24 大字
+
+**想直接放大原字库**，在生成命令中加 `--font-size 24` 即可。仍然传入原始 R8PC01 资源，无需额外下载字体或安装 Python 包。
+
+```powershell
+python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --font-size 24 --output "out24"
+```
+
+**想让笔画更清晰**，可以用本地中文字体重绘。需额外安装 Pillow，并从 [SuperPaperMarioChsLocalizationRevise 的 acg_hanhuazu 目录](https://github.com/Qi-Busiyi-Hanhuazu/SuperPaperMarioChsLocalizationRevise/blob/f110bc7e448212634d1b0aae8a2bd9fed4f079d4/acg_hanhuazu/char_list.txt) 保存原始 `char_list.txt`。保留开头的空格和原有顺序。将字符表放到工具包目录，再运行以下命令。示例使用 Windows 本机的微软雅黑粗体，可替换为你有权使用的中文字体。
+
+```powershell
+python -m pip install Pillow
+python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --font-size 24 --ttf "$env:WINDIR\Fonts\msyhbd.ttc" --charset ".\char_list.txt" --output "out24-ttf"
+```
+
+两种方式都生成三页字库，输出分别在 `out24\SPM-ZH` 和 `out24-ttf\SPM-ZH`。重绘时缺少的字形会回退到放大的原字形。字格为 24×24，常规汉字前进宽度为 19 像素，以便容纳较长的对话。请保留原始 BFN 和配套文本，工具不直接导入其他编辑器生成的 BFN 或改版文本。
 
 ### 3. 复制并启用
 
-退出游戏，在启动器点击 **Mods → Open the mods folder**，把整个 **`SPM-ZH` 文件夹**复制进去。回到 Mods 页勾选 `SPM-ZH` 并重启游戏。读档页出现上图中的“存档复制”和“返回”就说明中文菜单已载入。
+退出游戏，在启动器点击 **Mods → Open the mods folder**，把整个 **`SPM-ZH` 文件夹**复制进去。更换字号时先把旧文件夹移到 `mods` 之外备份，只保留一个版本。回到 Mods 页勾选 `SPM-ZH` 并重启游戏。读档页出现上图中的“存档复制”和“返回”就说明中文菜单已载入。
 
 > [!IMPORTANT]
 > 请完整复制模组。单独替换字库或缺少插件可能导致游戏无法启动。
@@ -133,6 +150,8 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --com
 
 [zh.c](zh.c) 通过上游模组 API 让前缀占零宽度，在后缀到达时返回完整字形。插件将较大的字库放到备用内存堆，绘制文字时把采样高度从 256 调为 1024，随后恢复原值。
 
+[font24.py](font24.py) 将 24×24 字形写入三张 512×1024 的 I4 纹理。每页可放 21×42 = 882 个字形，两页或一张 1024×1024 纹理只能放 1,764 个。美版绘制函数会将行号折回页内，插件在实际绘制时按字形编号切换纹理。大字模式沿用原有字形编号和消息编码，在 `glyphs.bin` 前加上 `ZH24` 标记。不要混用旧插件、字库和映射表。
+
 </details>
 
 ## English
@@ -142,6 +161,8 @@ An unofficial Simplified Chinese localization adapter for New Super Paper Bros. 
 1. Download and extract the [Windows kit](https://github.com/nosnakeob/NewSuperPaperBros-ZH/releases/latest/download/SPM-ZH-windows-x64.zip). Python 3.12 is recommended.
 2. Run `python build.py --game <PC-root> --zh <extracted-files-directory>` in the extracted kit folder.
 3. Copy the complete `out/SPM-ZH` folder into `engine/UserData/mods`, enable it and restart. Source builds require `--compile` in the VS 2022 x64 Native Tools prompt.
+
+For larger text, add `--font-size 24`. This scales your original font into three pages. To redraw the glyphs instead, install Pillow and also pass `--ttf <local-font>` and `--charset <ACG-char_list.txt>` as shown above. Move any previous mod outside the mods folder before installing the new one.
 
 ## 致谢与许可
 
