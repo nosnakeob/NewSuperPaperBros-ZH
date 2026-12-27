@@ -5,6 +5,7 @@
 !/LICENSE
 !/README.md
 !/build.py
+!/font24.py
 !/test_build.py
 !/inputs.json
 !/zh.c
