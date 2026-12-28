@@ -4,6 +4,9 @@
 !/.gitattributes
 !/LICENSE
 !/README.md
+!/AGENTS.md
+!/.githooks/
+!/.githooks/commit-msg
 !/build.py
 !/font24.py
 !/keyboard_font.py
