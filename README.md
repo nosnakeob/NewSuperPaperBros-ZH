@@ -182,6 +182,23 @@ engine/UserData/mods/SPM-ZH/
 46fcc7eec1785131f395cfa0cfbbad925f9eab523a4a2b7cc5585efa97c6d875
 ```
 
+<details>
+<summary>装过其他高清包，为什么标题、分数和金币仍是英文？</summary>
+
+v1.0.8 [优先读取全局贴图，再按模组文件夹名从后往前读取](https://github.com/josiahg2502-glitch/NewSuperPaperBros/blob/v1.0.8/wiicompiled/aurora-main/lib/gfx/texture_replacement.cpp#L535-L546)。如果英文高清包放在 `engine/UserData/texture_replacements` 里，同一位置的中文贴图就不会生效。
+
+以 `SPM_HD_4x_BC3` 为例，退出游戏，先把原包备份到 `mods` 和全局贴图目录之外。将整个 `SPM_HD_4x_BC3` 文件夹从全局贴图目录移到 `engine/UserData/mods/SPM-HD/textures/` 下。可自行新建这两层目录，不要在全局目录保留另一份。重启后启用 `SPM-HD` 和 `SPM-ZH`。
+
+```text
+engine/UserData/mods/
+├── SPM-HD/textures/SPM_HD_4x_BC3/    # 原来的高清包
+└── SPM-ZH/textures/                  # --hd-pack 生成的中文贴图
+```
+
+这样，同一位置使用中文贴图，其余部分仍用原高清包。停用 `SPM-ZH` 即可恢复英文显示。若要撤销这次整理，退出游戏后将原包移回原目录。
+
+</details>
+
 **旧存档能继续玩吗？**
 
 已在独立副本中实测读取已导入的旧档并与城镇居民对话。工具不负责导入或转换存档。美版命名键盘保留原有输入规则，共 113 个可见字符和一个空格键。部分旧中文档名可能显示不正确，尤其是原编码使用 `0x8C` 或 `0x9C` 作前缀的字符。
