@@ -39,7 +39,7 @@ def scale_tile(source, index):
     return bytes((v + 18) // 36 for row in zip(*vertical) for v in row)
 
 
-def rasterizer(ttf, charset):
+def mask_renderer(ttf, charset, hd=False):
     # CP932 codes in MAP1 are placeholders, not Unicode translations.
     chars = "".join(charset.read_text(encoding="utf-8-sig").splitlines())
     if hashlib.sha256(chars.encode()).hexdigest() != CHARSET:
@@ -48,25 +48,47 @@ def rasterizer(ttf, charset):
         from PIL import Image, ImageDraw, ImageFont
     except ImportError as exc:
         raise ValueError("For --ttf install Pillow: python -m pip install Pillow") from exc
-    face = ImageFont.truetype(str(ttf), 22)
-    _, top, _, bottom = face.getbbox("国")
-    baseline = (24 - bottom - top) // 2
+    # Regular YouYuan is very thin at native resolution. A fractional
+    # outline at 4x keeps rounded terminals without a full pixel of bleed.
+    rounded = ttf.name.lower() == "simyou.ttf"
+    scale = 4 if rounded or hd else 1
+    stroke = 3 if rounded else 0
+    cell = 24 * scale
+    face = ImageFont.truetype(str(ttf), 22 * scale)
+    _, top, _, bottom = face.getbbox("国", stroke_width=stroke)
+    baseline = (cell - bottom - top) // 2
     missing = bytes(face.getmask("\U0010ffff"))
 
     def render(index):
         char = chars[index]
         if char.isspace():
-            return bytes(576)
+            return Image.new("L", (cell, cell))
         mask = bytes(face.getmask(char))
         if not any(mask) or mask == missing:
             return None
-        left, top, right, bottom = face.getbbox(char)
-        if right - left > 24 or bottom - top > 24:
+        left, top, right, bottom = face.getbbox(char, stroke_width=stroke)
+        # A stroked glyph can exceed the nominal cell by a few pixels.
+        # Draw the full outline before shrinking it to avoid clipped strokes.
+        width = max(cell, right - left)
+        height = max(cell, bottom - top)
+        x = (width - left - right) // 2
+        y = max(-top, min(height - bottom, baseline))
+        image = Image.new("L", (width, height))
+        ImageDraw.Draw(image).text((x, y), char, font=face, fill=255, stroke_width=stroke)
+        if not hd and image.size != (24, 24):
+            return image.resize((24, 24), Image.Resampling.LANCZOS)
+        return image
+
+    return render
+
+
+def rasterizer(ttf, charset):
+    render_mask = mask_renderer(ttf, charset)
+
+    def render(index):
+        image = render_mask(index)
+        if image is None:
             return None
-        x = (24 - left - right) // 2
-        y = max(-top, min(24 - bottom, baseline))
-        image = Image.new("L", (24, 24))
-        ImageDraw.Draw(image).text((x, y), char, font=face, fill=255)
         return bytes((v + 8) // 17 for v in image.tobytes())
 
     return render
@@ -122,15 +144,16 @@ def fit_height(tile):
     return result
 
 
-def write_tile(font, index, pixels):
-    page, cell = divmod(index, COLS * ROWS)
-    row, col = divmod(cell, COLS)
-    base = PIXELS + page * PAGE + row * 6144 + col * 96
+def write_tile(font, index, pixels, size=24, start=PIXELS):
+    cols = 512 // size
+    page, cell = divmod(index, cols * (1024 // size))
+    row, col = divmod(cell, cols)
+    base = start + page * PAGE + row * size * 256 + col * size * 4
     # GX I4 stores 8x8 blocks, high nibble first, 64 blocks per texture row.
-    for y in range(24):
+    for y in range(size):
         pos = base + (y // 8) * 2048 + (y % 8) * 4
-        for x in range(0, 24, 2):
-            p = 24 * y + x
+        for x in range(0, size, 2):
+            p = size * y + x
             font[pos + (x // 8) * 32 + (x % 8) // 2] = pixels[p] * 16 + pixels[p + 1]
 
 

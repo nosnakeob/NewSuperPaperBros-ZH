@@ -6,6 +6,8 @@
 !/README.md
 !/build.py
 !/font24.py
+!/keyboard_font.py
+!/hd_pack.py
 !/test_build.py
 !/inputs.json
 !/zh.c
@@ -13,3 +15,8 @@
 !/screenshots/dialogue.png
 !/screenshots/menu.png
 !/screenshots/confirm.png
+!/screenshots/title.png
+!/screenshots/hud.png
+!/screenshots/keyboard.png
+!/screenshots/crag.png
+!/screenshots/input.png

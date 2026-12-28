@@ -1,5 +1,6 @@
 {
   "game": {
+    "font/papermarioset_US.bfn": "c75e24dc13c5b539962839bd2f37883824e32663deb8dc2a5ab20b362f6679c7",
     "msg/US/global.txt": "2b3ff5f4f8c3be62c853b82e6afa134b7a132dde459df237740a5866c0f6e4dc",
     "msg/US/machi.txt": "3396b144d6529009a3b375e3fe37e1017a6f67cdf67bc4e7b326fe3c12c2e49d",
     "msg/US/stg1.txt": "f16ad44525127c9b2723bc0024532302d59c5f7adcb87405181b885903322384",
