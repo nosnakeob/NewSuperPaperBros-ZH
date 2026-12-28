@@ -7,7 +7,6 @@
 <p align="center">
   <strong><a href="https://github.com/nosnakeob/NewSuperPaperBros-ZH/releases/latest/download/SPM-ZH-windows-x64.zip">下载 Windows x64 工具包</a></strong>
   · <a href="#安装">安装指南</a>
-  · <a href="#大字模式">大字模式</a>
   · <a href="#圆体与高清贴图">圆体与高清贴图</a>
   · <a href="#常见问题">常见问题</a>
   · <a href="#english">English</a>
@@ -48,17 +47,17 @@
 
 </details>
 
-默认保留 **16×16 原字库**，转换 8,527 条消息和 2,039 个原字形。两种字号都补齐了存档命名键盘上缺失的 45 个字符，修正了 [5-1 的输入提示与判定](#常见问题)。启动器、PC 设置和部分图片仍为英文。
+本工具只生成 **24×24 幼圆加粗 + 中文高清贴图**，转换 8,527 条消息和 2,039 个原字形。已补齐存档命名键盘上缺失的 45 个字符，修正了 [5-1 的输入提示与判定](#常见问题)。启动器、PC 设置和部分图片仍为英文。
 
 ## 安装
 
-**先准备好下列三项。** 工具包只含转换工具和插件，游戏和汉化资源需自行提供。整个转换过程可离线完成。
+**准备运行环境和游戏资源。** 工具包只含转换工具和插件，游戏和汉化资源需自行提供。整个转换过程可离线完成。
 
 | 准备项 | 已验证版本 | 怎么选 |
 | --- | --- | --- |
 | [PC 原生版](https://github.com/josiahg2502-glitch/NewSuperPaperBros/releases/tag/v1.0.8) | Windows x64 v1.0.8，已导入美版 `R8PE01 Rev 0` | `--game` 指向同时包含 `Disc` 和 `engine` 的安装目录 |
 | Wii 汉化资源 | `R8PC01`，基于日版的汉化 | `--zh` 指向包含 `font`、`msg`、`win` 的 `files` 目录 |
-| Python | 推荐 3.12 | 在 PowerShell 运行 `python --version` 检查，默认模式无需第三方 Python 包 |
+| Python | 推荐 3.12 | 需要 Pillow 和 xxhash，安装命令见下文 |
 
 <details>
 <summary>只有 Wii 汉化镜像？展开查看需要导出的文件</summary>
@@ -82,57 +81,28 @@ files/
 
 ### 2. 生成中文模组
 
-在解压目录打开 PowerShell，把下面两个示例路径换成自己的路径并运行。只想校验输入时，在命令末尾加 `--check`。
-
-```powershell
-python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files"
-```
-
-看到 `Built` 后，在当前目录下找到 **`out\SPM-ZH`**。默认使用 16×16 字库，不会改动游戏文件或存档。
-
-#### 大字模式
-
-**直接放大原字库到 24×24**，在生成命令中加 `--font-size 24` 即可。仍然传入原始 R8PC01 资源，无需额外下载字体或安装 Python 包。
-
-```powershell
-python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --font-size 24 --output "out24"
-```
-
 #### 圆体与高清贴图
 
-**复现上面的实机截图**，将以下两个文件放到 `build.py` 旁边，保留文件原貌。
+确认 Windows 已安装幼圆（`%WINDIR%\Fonts\SIMYOU.TTF`）。将以下两个文件按所示名称放在 `build.py` 旁边。
 
 - [`char_list.txt`](https://github.com/Qi-Busiyi-Hanhuazu/SuperPaperMarioChsLocalizationRevise/blob/f110bc7e448212634d1b0aae8a2bd9fed4f079d4/acg_hanhuazu/char_list.txt) 是原 ACG 字库的字符表。下载原始文件，保留开头的空格和字符顺序。
-- [`Wii.zip`](https://github.com/user-attachments/files/36901354/Wii.zip) 是 [#1 中提供的中文高清贴图包](https://github.com/nosnakeob/NewSuperPaperBros-ZH/issues/1#issuecomment-8130958097)，出处见[原作者视频](https://www.bilibili.com/video/BV1G3411F7Fy/)。直接使用原压缩包，文件名可以改，请勿重新打包。
+- [`Wii.zip`](https://github.com/user-attachments/files/36901354/Wii.zip) 是 [#1 中提供的中文高清贴图包](https://github.com/nosnakeob/NewSuperPaperBros-ZH/issues/1#issuecomment-8130958097)，出处见[原作者视频](https://www.bilibili.com/video/BV1G3411F7Fy/)。保存为 `Wii.zip`，请勿解压或重新打包。
+
+在工具包目录打开 PowerShell。首次使用时安装依赖，然后将示例中的两个路径换成自己的路径。
 
 ```powershell
 python -m pip install Pillow xxhash
-python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --rounded --charset ".\char_list.txt" --hd-pack ".\Wii.zip" --output "out-round"
+python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files"
 ```
 
-生成的模组在 **`out-round\SPM-ZH`**。两个选项可分开使用。
-
-| 想要的效果 | 在默认生成命令后添加 | 额外准备 |
-| --- | --- | --- |
-| 仅用 24×24 圆体 | `--rounded` | Pillow、Windows 幼圆和工具包目录下的 `char_list.txt` |
-| 16×16 字库配高清贴图 | `--hd-pack ".\Wii.zip"` | Pillow 和原压缩包 |
-| 原字库放大到 24×24，配高清贴图 | `--font-size 24 --hd-pack ".\Wii.zip"` | Pillow、xxhash 和原压缩包 |
-
-`--rounded` 会读取本机 `%WINDIR%\Fonts\SIMYOU.TTF`，自动启用 24×24 并适度加粗。若未安装幼圆，或想使用其他已获授权的字体，可改用 `--font-size 24 --ttf`。以下示例沿用上一版截图中的微软雅黑粗体。
-
-```powershell
-python -m pip install Pillow
-python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --font-size 24 --ttf "$env:WINDIR\Fonts\msyhbd.ttc" --charset ".\char_list.txt" --output "out24-ttf"
-```
-
-大字模式使用三页字库，常规汉字每字占 19 像素宽。自选字体缺字时回退到原字形。请使用原始 BFN 和配套文本。工具包不附带字体、字符表或高清贴图。
+看到 `Built` 后，在 **`out\SPM-ZH`** 找到完整模组。生成器不会修改游戏或存档。仅校验资源时，在命令末尾加 `--check`。缺少必需资源时会停止并提示。
 
 ### 3. 复制并启用
 
-退出游戏，在启动器点击 **Mods → Open the mods folder**，把整个 **`SPM-ZH` 文件夹**复制进去。更新版本或更换字号时，先把旧文件夹移到 `mods` 之外备份，只保留一个版本。回到 Mods 页勾选 `SPM-ZH` 并重启游戏。读档页出现上图中的“存档复制”和“返回”就说明中文菜单已载入。
+退出游戏，在启动器点击 **Mods → Open the mods folder**，把整个 **`SPM-ZH` 文件夹**复制进去。更新版本时，先把旧文件夹移到 `mods` 之外备份，只保留一个版本。回到 Mods 页勾选 `SPM-ZH` 并重启游戏。读档页出现上图中的“存档复制”和“返回”就说明中文菜单已载入。
 
 > [!IMPORTANT]
-> 从 v0.2.0 升级需要重新生成并整体替换模组。新版键盘同时依赖插件、字库、字形映射和配套文本，混用旧文件可能导致乱码或无法启动。
+> 更新时请重新生成并整体替换模组。新版键盘同时依赖插件、字库、字形映射和配套文本，混用旧文件可能导致乱码或无法启动。
 
 <details>
 <summary>核对安装目录</summary>
@@ -141,7 +111,7 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --fon
 engine/UserData/mods/SPM-ZH/
 ├── code/zh.dll
 ├── glyphs.bin
-├── textures/    # 仅启用 --hd-pack 时生成
+├── textures/
 └── files/
     ├── font/
     ├── msg/US/
@@ -174,7 +144,7 @@ engine/UserData/mods/SPM-ZH/
 
 **高清贴图没有生效怎么办？**
 
-确认模组内有 `textures` 文件夹，且引擎已开启贴图替换（`texture_replacements = true`）。标题画面会显示“请按下”和独立的 ② 图标，游戏中的计分栏会显示“分数”和“金币”。16×16 模式生成 22 张贴图，24×24 模式生成 24 张。使用自选字体时，高清字库也会按同一字体重绘。
+确认模组内有 `textures` 文件夹，且引擎已开启贴图替换（`texture_replacements = true`）。标题画面会显示“请按下”和独立的 ② 图标，游戏中的计分栏会显示“分数”和“金币”。模组应包含 24 张 PNG 贴图，其中三张为高清字库。
 
 若工具提示压缩包不匹配，可用 `Get-FileHash .\Wii.zip` 核对原包的 SHA-256 值。
 
@@ -192,7 +162,7 @@ v1.0.8 [优先读取全局贴图，再按模组文件夹名从后往前读取](h
 ```text
 engine/UserData/mods/
 ├── SPM-HD/textures/SPM_HD_4x_BC3/    # 原来的高清包
-└── SPM-ZH/textures/                  # --hd-pack 生成的中文贴图
+└── SPM-ZH/textures/                  # 工具生成的中文贴图
 ```
 
 这样，同一位置使用中文贴图，其余部分仍用原高清包。停用 `SPM-ZH` 即可恢复英文显示。若要撤销这次整理，退出游戏后将原包移回原目录。
@@ -228,7 +198,7 @@ python -m unittest -v
 python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --compile
 ```
 
-单元测试使用合成数据，无需游戏。未安装相应可选依赖时，会跳过部分高清贴图测试。`--compile` 在本机编译插件，发布包默认使用经过校验的预编译插件。
+单元测试使用合成数据，无需游戏。`--compile` 在本机编译插件，发布包默认使用经过校验的预编译插件。
 
 </details>
 
@@ -239,11 +209,11 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --com
 
 [zh.c](zh.c) 通过上游模组 API 让前缀占零宽度，在后缀到达时返回完整字形。插件将较大的字库放到备用内存堆，绘制文字时把采样高度从 256 调为 1024，随后恢复原值。
 
-[font24.py](font24.py) 将 24×24 字形写入三张 512×1024 的 I4 纹理。每页可放 21×42 = 882 个字形，两页或一张 1024×1024 纹理只能放 1,764 个。美版绘制函数会将行号折回页内，插件在实际绘制时按字形编号切换纹理。16×16 模式保留第一张原始字库，新增第二张用于键盘字符。
+[font24.py](font24.py) 将 24×24 字形写入三张 512×1024 的 I4 纹理。每页可放 21×42 = 882 个字形，两页或一张 1024×1024 纹理只能放 1,764 个。美版绘制函数会将行号折回页内，插件在实际绘制时按字形编号切换纹理。幼圆缺少的个别符号由原资源补齐。
 
-[keyboard_font.py](keyboard_font.py) 从本机美版 BFN 提取命名键盘字符，保留重音、连字和特殊符号。新版 `glyphs.bin` 使用 `ZK16` 或 `ZK24` 标记，并在映射表后附上可见键位的编码。为让 Œ 和 œ 可以单独输入，中文前缀 `0x8C` 和 `0x9C` 改用 `0xF7` 和 `0xF8`。
+[keyboard_font.py](keyboard_font.py) 从本机美版 BFN 提取命名键盘字符，保留重音、连字和特殊符号。`glyphs.bin` 使用 `ZK24` 标记，并在映射表后附上可见键位的编码。为让 Œ 和 œ 可以单独输入，中文前缀 `0x8C` 和 `0x9C` 改用 `0xF7` 和 `0xF8`。
 
-[hd_pack.py](hd_pack.py) 校验原压缩包，将标题、开始提示和计分栏贴图匹配到美版。24×24 模式按实际字形位置重排高清字库，以各页纹理的 xxHash64 值命名。
+[hd_pack.py](hd_pack.py) 校验原压缩包，将标题、开始提示和计分栏贴图匹配到美版。按实际字形位置重排高清字库，以各页纹理的 xxHash64 值命名。
 
 绘制 24×24 字形时，美版引擎跳过每格顶部两行。生成器在实际采样区域的上下各留一行空白，将笔画放在从 0 开始计数的第 3 至 22 行，避免裁掉字头或字脚。
 
@@ -254,12 +224,11 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --com
 An unofficial Simplified Chinese localization adapter for New Super Paper Bros. v1.0.8 on Windows x64. Supply your own imported US Rev 0 game (R8PE01) and extracted Chinese fan translation resources (R8PC01).
 
 1. Download and extract the [Windows kit](https://github.com/nosnakeob/NewSuperPaperBros-ZH/releases/latest/download/SPM-ZH-windows-x64.zip). Python 3.12 is recommended.
-2. Run `python build.py --game <PC-root> --zh <extracted-files-directory>` in the extracted kit folder.
-3. Copy the complete `out/SPM-ZH` folder into `engine/UserData/mods`, enable it and restart. Source builds require `--compile` in the VS 2022 x64 Native Tools prompt.
+2. Install Windows YouYuan (`SIMYOU.TTF`) and run `python -m pip install Pillow xxhash`. Place the original [char_list.txt and Wii.zip](#圆体与高清贴图) beside `build.py`.
+3. Run `python build.py --game <PC-root> --zh <extracted-files-directory>`. The tool builds a single 24×24 rounded HD mod. Source builds require `--compile` in the VS 2022 x64 Native Tools prompt.
+4. Move the old mod outside the mods folder, copy the entire `out/SPM-ZH` folder into `engine/UserData/mods`, enable the mod and texture replacements, then restart.
 
-Both font sizes restore the 45 missing name-entry characters and correct the Chapter 5-1 keyboard prompt and answer check. Move the previous mod outside the mods folder and regenerate the entire mod when upgrading.
-
-For larger text, add `--font-size 24`. To match the screenshots, install Pillow and xxhash, put the original `char_list.txt` and `Wii.zip` next to `build.py`, then add `--rounded --hd-pack ".\Wii.zip"`. The rounded preset uses Windows YouYuan. See [the setup instructions](#圆体与高清贴图) for file links, custom fonts and the separate HD option. No game data, fonts or texture packs are included.
+The mod restores the 45 missing name-entry characters and corrects the Chapter 5-1 keyboard prompt and answer check. No game data, fonts or texture packs are included.
 
 ## 致谢与许可
 
