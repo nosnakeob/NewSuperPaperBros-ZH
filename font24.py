@@ -47,12 +47,11 @@ def mask_renderer(ttf, charset, hd=False):
     try:
         from PIL import Image, ImageDraw, ImageFont
     except ImportError as exc:
-        raise ValueError("For --ttf install Pillow: python -m pip install Pillow") from exc
+        raise ValueError("Install Pillow: python -m pip install Pillow") from exc
     # Regular YouYuan is very thin at native resolution. A fractional
     # outline at 4x keeps rounded terminals without a full pixel of bleed.
-    rounded = ttf.name.lower() == "simyou.ttf"
-    scale = 4 if rounded or hd else 1
-    stroke = 3 if rounded else 0
+    scale = 4
+    stroke = 3
     cell = 24 * scale
     face = ImageFont.truetype(str(ttf), 22 * scale)
     _, top, _, bottom = face.getbbox("国", stroke_width=stroke)
@@ -144,7 +143,8 @@ def fit_height(tile):
     return result
 
 
-def write_tile(font, index, pixels, size=24, start=PIXELS):
+def write_tile(font, index, pixels, start=PIXELS):
+    size = 24
     cols = 512 // size
     page, cell = divmod(index, cols * (1024 // size))
     row, col = divmod(cell, cols)
@@ -157,10 +157,8 @@ def write_tile(font, index, pixels, size=24, start=PIXELS):
             font[pos + (x // 8) * 32 + (x % 8) // 2] = pixels[p] * 16 + pixels[p + 1]
 
 
-def enlarge(source, count, ttf=None, charset=None):
-    if bool(ttf) != bool(charset):
-        raise ValueError("Supply both --ttf and --charset, or neither")
-    render = rasterizer(ttf, charset) if ttf else None
+def enlarge(source, count, ttf, charset):
+    render = rasterizer(ttf, charset)
     font = source[:PIXELS] + bytearray(3 * PAGE)
     # The source advertises 11 blocks but contains just INF1/WID1/MAP1/GLY1.
     struct.pack_into(">II", font, 8, len(font), 4)
@@ -171,12 +169,11 @@ def enlarge(source, count, ttf=None, charset=None):
         pos = 76 + i * 2
         # Keep 24px height. 19px full-width advance fits 20 characters.
         width = min(NARROW.get(i, 19), (source[pos + 1] * 3 + 1) // 2)
-        tile = render(i) if render else None
+        tile = render(i)
         if tile is None:
             fallbacks += 1
             tile = scale_tile(source, i)
         font[pos:pos + 2] = bytes((0, width))
         write_tile(font, i, fit_height(fit_width(tile, width)))
-    if render:
-        print(f"Rendered {count - fallbacks} cells from font, scaled {fallbacks} from BFN")
+    print(f"Rendered {count - fallbacks} cells from font, scaled {fallbacks} from BFN")
     return font

@@ -1,4 +1,4 @@
-"""Build an offline SPM-ZH overlay. No game files are included in this project."""
+"""Build SPM-ZH in YouYuan 24x24 HD. Place char_list.txt and Wii.zip next to build.py."""
 # SPDX-License-Identifier: MIT
 import argparse
 from collections import defaultdict, deque
@@ -57,7 +57,7 @@ def wire_table(mapping):
     return table, {code: inverse[glyph] for code, glyph in mapping.items()}
 
 
-def font_data(original, font_size=16, ttf=None, charset=None, *, us_font=None):
+def font_data(original, ttf, charset):
     if len(original) != 274528 or original[:8] != b"FONTbfn1":
         raise ValueError("Unsupported BFN")
     mapping = dict(struct.iter_unpack(">HH", original[4176:4176 + GLYPHS * 4]))
@@ -70,18 +70,8 @@ def font_data(original, font_size=16, ttf=None, charset=None, *, us_font=None):
         struct.pack_into(">H", font, offset, GLYPHS + 1)
     font[4154:4158] = bytes(4)
     packed = struct.pack(f"<{GLYPHS}H", *table)
-    if font_size == 24:
-        from font24 import enlarge
-        font = enlarge(font, GLYPHS, ttf, charset)
-    elif font_size != 16 or ttf or charset:
-        raise ValueError("Custom fonts require --font-size 24")
-    if us_font is not None:
-        from keyboard_font import KEYS, extend
-        font = extend(font, us_font, font_size)
-        packed = (b"ZK24" if font_size == 24 else b"ZK16") + packed + KEYS
-    elif font_size == 24:
-        packed = b"ZH24" + packed
-    return font, packed, encoding
+    from font24 import enlarge
+    return enlarge(font, GLYPHS, ttf, charset), packed, encoding
 
 
 def encode(data, mapping):
@@ -193,9 +183,11 @@ def convert(us, zh, mapping):
     return buf, len(rows)
 
 
-def generate(us, zh, font_size=16, ttf=None, charset=None):
-    font, table, mapping = font_data(zh["font/papermarioset_JPN.bfn"], font_size, ttf, charset,
-                                     us_font=us["font/papermarioset_US.bfn"])
+def generate(us, zh, ttf, charset):
+    from keyboard_font import KEYS, extend
+    font, table, mapping = font_data(zh["font/papermarioset_JPN.bfn"], ttf, charset)
+    font = extend(font, us["font/papermarioset_US.bfn"])
+    table = b"ZK24" + table + KEYS
     output = {"glyphs.bin": table, "files/font/papermarioset_US.bfn": font}
     total = 0
     for path, original in us.items():
@@ -216,7 +208,7 @@ def plugin(game, work, compile_source):
         path = HERE / "zh.dll"
         if not path.is_file():
             raise ValueError("Missing zh.dll. Use the release kit or --compile in an x64 Native Tools prompt.")
-        return checked(path, "08112efee90d2323d93917553b9739238b9f39392d3274d0535bed0f1cfdf0c8")
+        return checked(path, "a01c18c6629818abedce4cfffea7e6fd11d644d549bb0dd6da56d0199e783f81")
     checked(game / "mod-sdk/spm_mod_api.h", SDK)
     compiler = shutil.which("cl.exe")
     if not compiler:
@@ -227,21 +219,32 @@ def plugin(game, work, compile_source):
     return (work / "zh.dll").read_bytes()
 
 
-def build(game, zh, output, compile_source=False, check=False, font_size=16, ttf=None, charset=None,
-          hd_pack=None):
+def rounded_font():
+    root = os.environ.get("WINDIR")
+    font = Path(root or ".") / "Fonts/SIMYOU.TTF"
+    if not root or not font.is_file():
+        raise ValueError("Windows YouYuan (SIMYOU.TTF) is required. Install it before building.")
+    return font
+
+
+def build(game, zh, output, compile_source=False, check=False):
+    from hd_pack import read_pack, prepare
     target = output / "SPM-ZH"
     if not check and target.exists():
         raise ValueError(f"Refusing to overwrite {target}. Choose a new --output directory.")
-    if hd_pack:
-        from hd_pack import read_pack
-        textures = read_pack(hd_pack)
-    data = generate(*load_inputs(game, zh), font_size, ttf, charset)
-    if hd_pack:
-        from hd_pack import prepare
-        data.update(prepare(textures, data["files/font/papermarioset_US.bfn"], font_size, ttf, charset))
-        print(f"HD pack: {len(textures)} texture replacements")
-    print(f"OK: 10 message files, 8527 entries, 2039 glyphs ({font_size}x{font_size}), "
-          "114 US keyboard positions, 3 menu resources")
+    ttf = rounded_font()
+    charset = HERE / "char_list.txt"
+    archive = HERE / "Wii.zip"
+    for resource in (charset, archive):
+        if not resource.is_file():
+            raise ValueError(f"Place the original {resource.name} next to build.py")
+    textures = read_pack(archive)
+    data = generate(*load_inputs(game, zh), ttf, charset)
+    hd = prepare(textures, data["files/font/papermarioset_US.bfn"], ttf, charset)
+    if len(hd) != 24:
+        raise ValueError("Incomplete HD texture set")
+    data.update(hd)
+    print("OK: YouYuan 24x24 HD, 24 textures, 8527 messages, 2039 glyphs, 114 keyboard positions")
     if check:
         return
     output.mkdir(parents=True, exist_ok=True)
@@ -256,17 +259,6 @@ def build(game, zh, output, compile_source=False, check=False, font_size=16, ttf
     print(f"Built: {target.resolve()}")
 
 
-def font_options(size, rounded, ttf, charset):
-    if rounded:
-        if size == 16 or ttf:
-            raise ValueError("--rounded selects a 24px system font; omit --ttf and --font-size 16")
-        root = os.environ.get("WINDIR")
-        if not root or not (Path(root) / "Fonts/SIMYOU.TTF").is_file():
-            raise ValueError("Windows YouYuan (SIMYOU.TTF) not found. Use --font-size 24 --ttf instead.")
-        return 24, Path(root) / "Fonts/SIMYOU.TTF", charset or HERE / "char_list.txt"
-    return size or 16, ttf, charset
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", required=True, type=Path, help="New Super Paper Bros. root")
@@ -274,18 +266,9 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("out"), help="Parent of SPM-ZH")
     parser.add_argument("--check", action="store_true", help="Validate and convert in memory only")
     parser.add_argument("--compile", action="store_true", help="Compile zh.c with MSVC x64")
-    parser.add_argument("--font-size", type=int, choices=(16, 24),
-                        help="Glyph cell size (default: 16). 24 uses three texture pages.")
-    parser.add_argument("--ttf", type=Path, help="Optional local font for 24px mode (requires Pillow)")
-    parser.add_argument("--rounded", action="store_true",
-                        help="24px rounded preset using Windows YouYuan (requires Pillow and --charset)")
-    parser.add_argument("--charset", type=Path, help="ACG char_list.txt matching the original BFN, for --ttf")
-    parser.add_argument("--hd-pack", type=Path, help="Optional original ACG HD texture archive (Wii.zip)")
     args = parser.parse_args()
     try:
-        options = font_options(args.font_size, args.rounded, args.ttf, args.charset)
-        build(args.game.resolve(), args.zh.resolve(), args.output.resolve(), args.compile, args.check,
-              *options, hd_pack=args.hd_pack)
+        build(args.game.resolve(), args.zh.resolve(), args.output.resolve(), args.compile, args.check)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Error: {exc}")
 

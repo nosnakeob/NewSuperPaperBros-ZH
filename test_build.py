@@ -30,27 +30,45 @@ def synthetic_font():
 
 
 class FontTests(unittest.TestCase):
-    def test_rounded_preset_uses_local_font_and_preserves_the_default(self):
+    def test_requires_youyuan(self):
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            charset = root / "char_list.txt"
-            font = root / "Fonts/SIMYOU.TTF"
-            with patch.dict("os.environ", {"WINDIR": str(root)}):
-                self.assertEqual(build.font_options(None, False, None, None), (16, None, None))
+            font = Path(tmp) / "Fonts/SIMYOU.TTF"
+            with patch.dict("os.environ", {"WINDIR": tmp}):
                 with self.assertRaisesRegex(ValueError, "SIMYOU"):
-                    build.font_options(None, True, None, charset)
+                    build.rounded_font()
                 font.parent.mkdir()
                 font.touch()
-                self.assertEqual(build.font_options(None, True, None, charset), (24, font, charset))
-                for size, ttf in ((16, None), (24, Path("other.ttf"))):
-                    with self.assertRaisesRegex(ValueError, "rounded"):
-                        build.font_options(size, True, ttf, charset)
+                self.assertEqual(build.rounded_font(), font)
+
+    def test_required_resources_never_downgrade(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            with patch.object(build, "HERE", root), patch.object(build, "rounded_font"):
+                for name in ("char_list.txt", "Wii.zip"):
+                    with self.assertRaisesRegex(ValueError, name):
+                        build.build(root, root, root)
+                    self.assertFalse((root / "SPM-ZH").exists())
+                    (root / name).touch()
+
+    def test_cli_only_offers_hd(self):
+        import contextlib
+        import io
+        for option in ("--font-size", "--ttf", "--rounded"):
+            with patch("sys.argv", ["build.py", "--game", ".", "--zh", ".", option, "16"]), \
+                 contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as error:
+                build.main()
+            self.assertEqual(error.exception.code, 2)
+
+    def render_fixture(self, source):
+        # Simulate missing glyphs so synthetic BFN strokes can be measured.
+        with patch("font24.rasterizer", return_value=lambda index: None):
+            return build.font_data(source, Path("SIMYOU.TTF"), Path("char_list.txt"))
 
     def test_keyboard_ligatures_cannot_start_a_chinese_pair(self):
         for slot, first in ((12 * 64, 0xf7), (28 * 64, 0xf8)):
             self.assertEqual(build.encode(b"\x81\x40", {0x8140: slot}), bytes((first, 0xa0)))
 
-    def test_all_printable_us_keys_use_the_same_font_in_both_sizes(self):
+    def test_all_printable_us_keys_use_the_same_font(self):
         # Include the two US custom symbols stored in the Ð and Þ positions.
         extra = "&Œœ¡¿ÀÁÄÇÈÉÌÍÐÑÒÓÖÙÚÜÞßàáâäçèéêëìíîïñòóôöùúûü".encode("cp1252")
         layout = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-/.!,?"
@@ -70,42 +88,33 @@ class FontTests(unittest.TestCase):
             y, x = divmod(i, 21)
             pos = 1024 + (3*y + 1)*2048 + (3*x + 1)*32
             us[pos:pos+32] = b"\xff" * 32
-        for size in (16, 24):
-            base, _, _ = build.font_data(synthetic_font(), size)
-            font, table, _ = build.font_data(synthetic_font(), size, us_font=us)
-            self.assertEqual(table[-113:], keys)
-            self.assertEqual(table[:4], b"ZK16" if size == 16 else b"ZK24")
-            self.assertEqual(struct.unpack_from(">I", font, 8)[0], len(font))
-            self.assertEqual(struct.unpack_from(">H", font, 74)[0], 2160)
-            start = font.index(b"GLY1") + 32
-            self.assertEqual(font[start:start+262144], base[12384:12384+262144])
-            for key in range(2048, 2161):
-                self.assertGreater(font[77 + key*2], 0)
-                cols, rows = 512 // size, 1024 // size
-                page, cell = divmod(key, cols * rows)
-                y, x = divmod(cell, cols)
-                offset = start + page * 262144 + (y*size//8)*2048 + (x*size//8)*32
-                ink = [j for j in range(size) if any(
-                    font[offset + (j//8)*2048 + (j%8)*4 + k*32 + b]
-                    for k in range(size//8) for b in range(4))]
-                self.assertTrue(ink, key)
-                self.assertGreaterEqual(min(ink), 2)
-                self.assertLess(max(ink), size - 1)
-
-    def test_legacy_font_stays_byte_compatible(self):
-        source = synthetic_font()
-        font, table, _ = build.font_data(source)
-        expected = bytearray(source)
-        expected[74:76] = expected[12362:12364] = b"\x07\xf8"
-        self.assertEqual(font, expected)
-        self.assertEqual(len(table), 4078)
+        from keyboard_font import KEYS, extend
+        size = 24
+        base, _, _ = self.render_fixture(synthetic_font())
+        font = extend(base.copy(), us)
+        self.assertEqual(KEYS, keys)
+        self.assertEqual(struct.unpack_from(">I", font, 8)[0], len(font))
+        self.assertEqual(struct.unpack_from(">H", font, 74)[0], 2160)
+        start = font.index(b"GLY1") + 32
+        self.assertEqual(font[start:start+262144], base[12384:12384+262144])
+        for key in range(2048, 2161):
+            self.assertGreater(font[77 + key*2], 0)
+            cols, rows = 512 // size, 1024 // size
+            page, cell = divmod(key, cols * rows)
+            y, x = divmod(cell, cols)
+            offset = start + page * 262144 + (y*size//8)*2048 + (x*size//8)*32
+            ink = [j for j in range(size) if any(
+                font[offset + (j//8)*2048 + (j%8)*4 + k*32 + b]
+                for k in range(size//8) for b in range(4))]
+            self.assertTrue(ink, key)
+            self.assertGreaterEqual(min(ink), 2)
+            self.assertLess(max(ink), size - 1)
 
     def test_large_font_keeps_mapping_and_all_three_pages(self):
-        source = synthetic_font()
-        _, old_table, old_encoding = build.font_data(source)
-        font, table, encoding = build.font_data(source, 24)
-        self.assertEqual(encoding, old_encoding)
-        self.assertEqual(table, b"ZH24" + old_table)
+        font, table, encoding = self.render_fixture(synthetic_font())
+        glyphs = struct.unpack("<2039H", table)
+        for i in range(2039):
+            self.assertEqual(glyphs[encoding[0x8000 + i]], i)
         self.assertEqual(struct.unpack_from(">II", font, 8), (798816, 4))
         self.assertEqual(len(font), 798816)
         self.assertEqual(struct.unpack_from(">I4HI5H", font, 12356),
@@ -130,7 +139,7 @@ class FontTests(unittest.TestCase):
             pos = 12384 + (y // 8) * 2048 + (y % 8) * 4
             for block in (pos, pos + 32):
                 source[block:block + 4] = bytes([255 if y in (0, 15) else 0]) * 4
-        font, _, _ = build.font_data(source, 24)
+        font, _, _ = self.render_fixture(source)
         rows = [font[12384 + y // 8 * 2048 + y % 8 * 4] for y in range(24)]
         self.assertEqual(rows[:3], [0, 0, 0])
         self.assertEqual(rows[23], 0)
@@ -139,7 +148,7 @@ class FontTests(unittest.TestCase):
         self.assertEqual(rows[10], 0)
 
     def test_long_dialogue_fits_without_changing_page_controls(self):
-        font, _, _ = build.font_data(synthetic_font(), 24)
+        font, _, _ = self.render_fixture(synthetic_font())
         advances = font[77:4154:2]
         # Nineteen cells including a comma. 24px advances overflow the town
         # speech bubble. Repeated punctuation must also fit the same measure.
@@ -153,25 +162,17 @@ class FontTests(unittest.TestCase):
                              + 6 * advances[75] + advances[73], 380)
         self.assertGreater(advances[200], 16)
 
-    def test_partial_custom_font_arguments_fail_before_conversion(self):
-        for ttf, charset in ((Path("test.ttf"), None), (None, Path("chars.txt"))):
-            with self.assertRaisesRegex(ValueError, "--charset"):
-                build.font_data(synthetic_font(), 24, ttf, charset)
-
     def test_large_font_rejects_mismatched_character_order(self):
         with tempfile.TemporaryDirectory() as tmp:
             charset = Path(tmp) / "wrong.txt"
             charset.write_text("X" * 2039, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "char_list"):
-                build.font_data(synthetic_font(), 24, Path("test.ttf"), charset)
+                build.font_data(synthetic_font(), Path("SIMYOU.TTF"), charset)
 
 
 class TextureTests(unittest.TestCase):
     def test_prompt_fits_us_layout_and_excludes_the_duplicate_button(self):
-        try:
-            from PIL import Image
-        except ImportError:
-            self.skipTest("Optional HD pack requires Pillow")
+        from PIL import Image
         from hd_pack import start_prompt
         mask = Image.new("RGBA", (948, 120))
         mask.paste("white", (12, 20, 275, 100))
@@ -182,11 +183,8 @@ class TextureTests(unittest.TestCase):
         self.assertNotIn((255, 0, 0, 255), [pixel for _, pixel in result.getcolors()])
 
     def test_hd_pages_preserve_both_blank_cells_and_third_page_keys(self):
-        try:
-            from PIL import Image
-            import xxhash
-        except ImportError:
-            self.skipTest("Optional 24px HD pack requires Pillow and xxhash")
+        from PIL import Image
+        import xxhash
         from hd_pack import page_masks
         from font24 import PAGE, write_tile
         # Three different I4 pages, with a keyboard key outside ACG's range.
@@ -194,7 +192,7 @@ class TextureTests(unittest.TestCase):
         for index in (1, 882, 1764, 2048):
             write_tile(buf, index, bytes(72) + bytes([15]) * 480 + bytes(24), start=0)
         source = Image.new("L", (2048, 4096), 255)
-        pages = page_masks(buf, source)
+        pages = page_masks(buf, source, lambda index: None)
         for number, (name, mask) in enumerate(pages):
             expected = xxhash.xxh64_hexdigest(buf[number*PAGE:(number+1)*PAGE])
             self.assertEqual(name, f"tex1_512x1024_{expected}_0.png")
@@ -311,12 +309,16 @@ class ConversionTests(unittest.TestCase):
     def test_missing_plugin_leaves_no_partial_mod(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            with patch.object(build, "load_inputs", return_value=({}, {})), \
-                 patch.object(build, "generate", return_value={}), \
+            (root / "char_list.txt").touch()
+            (root / "Wii.zip").touch()
+            with patch.object(build, "rounded_font"), patch("hd_pack.read_pack"), \
+                 patch("hd_pack.prepare", return_value={str(i): b"" for i in range(24)}), \
+                 patch.object(build, "load_inputs", return_value=({}, {})), \
+                 patch.object(build, "generate", return_value={"files/font/papermarioset_US.bfn": b""}), \
                  patch.object(build, "HERE", root), \
                  self.assertRaisesRegex(ValueError, "Missing zh.dll"):
                 build.build(root, root, root)
-            self.assertEqual(list(root.iterdir()), [])
+            self.assertEqual(sorted(f.name for f in root.iterdir()), ["Wii.zip", "char_list.txt"])
 
 
 if __name__ == "__main__":

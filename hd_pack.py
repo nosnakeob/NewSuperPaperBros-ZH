@@ -1,4 +1,4 @@
-"""Offline importer for the optional Dolphin-format Chinese texture pack."""
+"""Offline importer for the Dolphin-format Chinese texture pack."""
 # SPDX-License-Identifier: MIT
 import hashlib
 import io
@@ -64,13 +64,13 @@ def cell_mask(page, col, row):
     return Image.frombytes("L", (24, 24), bytes(pixels))
 
 
-def page_masks(font, source, render=None):
+def page_masks(font, source, render):
     """Bind high resolution ink to the exact 24px pages used by the plugin."""
     from PIL import Image
     try:
         from xxhash import xxh64_hexdigest
     except ImportError as exc:
-        raise ValueError("For --hd-pack at 24px install xxhash: python -m pip install xxhash") from exc
+        raise ValueError("Install xxhash: python -m pip install xxhash") from exc
     atlas = memoryview(font)[-3 * PAGE:]
     for number in range(3):
         page = atlas[number * PAGE:(number + 1) * PAGE]
@@ -89,7 +89,7 @@ def page_masks(font, source, render=None):
             if index >= FIRST:
                 ink = cell
             else:
-                ink = render(index) if render else None
+                ink = render(index)
                 if ink is None:
                     y, x = divmod(index, 32)
                     ink = source.crop((x*64, y*64, x*64+64, y*64+64))
@@ -106,20 +106,19 @@ def png_bytes(image):
     return buf.getvalue()
 
 
-def prepare(textures, font, size, ttf, charset):
+def prepare(textures, font, ttf, charset):
     try:
         from PIL import Image
     except ImportError as exc:
-        raise ValueError("For --hd-pack install Pillow: python -m pip install Pillow") from exc
+        raise ValueError("Install Pillow: python -m pip install Pillow") from exc
     prompt = target_name("tex1_237x30_7c8076f608498a36_5.png")
     with Image.open(io.BytesIO(textures[prompt])) as image:
         textures[prompt] = png_bytes(start_prompt(image))
-    if size == 24:
-        from font24 import mask_renderer
-        render = mask_renderer(ttf, charset, hd=True) if ttf else None
-        with Image.open(io.BytesIO(textures.pop(FONT))) as original:
-            for name, mask in page_masks(font, original.getchannel("A"), render):
-                image = Image.new("RGBA", mask.size, "white")
-                image.putalpha(mask)
-                textures[name] = png_bytes(image)
+    from font24 import mask_renderer
+    render = mask_renderer(ttf, charset, hd=True)
+    with Image.open(io.BytesIO(textures.pop(FONT))) as original:
+        for name, mask in page_masks(font, original.getchannel("A"), render):
+            image = Image.new("RGBA", mask.size, "white")
+            image.putalpha(mask)
+            textures[name] = png_bytes(image)
     return {"textures/" + name: data for name, data in textures.items()}

@@ -15,7 +15,8 @@ enum { GLYPHS = 2039, LEAD_BLANK = 2039, METRIC_BLANK = 2040,
 static const SpmModApi *api;
 static uint16_t glyphs[GLYPHS], keys[256];
 static uint32_t alloc, draw_start, init_tex, load_tex, font_base, objects, active_page;
-static uint32_t pages, page_cells, font_size;
+enum { PAGES = 3, PAGE_CELLS = (512 / 24) * (1024 / 24),
+       FONT_SIZE = PIXELS + PAGES * PAGE_BYTES };
 static int pending = -1, loaded;
 
 static int read_table(const char *folder) {
@@ -29,14 +30,11 @@ static int read_table(const char *folder) {
     char tag[4];
     unsigned char codes[KEY_COUNT];
     int ok = fread(tag, 1, 4, file) == 4 &&
-             (!memcmp(tag, "ZK16", 4) || !memcmp(tag, "ZK24", 4)) &&
+             !memcmp(tag, "ZK24", 4) &&
              fread(glyphs, 1, sizeof glyphs, file) == sizeof glyphs &&
              fread(codes, 1, sizeof codes, file) == sizeof codes && fgetc(file) == EOF;
     fclose(file);
     if (!ok) return 0;
-    pages = tag[2] == '2' ? 3 : 2;
-    page_cells = pages == 3 ? (512 / 24) * (1024 / 24) : 2048;
-    font_size = PIXELS + pages * PAGE_BYTES;
     for (int i = 0; i < KEY_COUNT; ++i) {
         if (!codes[i] || (i && codes[i] <= codes[i-1])) return 0;
         keys[codes[i]] = (uint16_t)(KEY_BASE + i);
@@ -53,12 +51,12 @@ static int read_table(const char *folder) {
 static int font_storage(SpmCpu *cpu, void *user) {
     (void)user;
     uint32_t *r = api->gpr(cpu);
-    if (!loaded && r[3] == 0 && r[4] == font_size) {
+    if (!loaded && r[3] == 0 && r[4] == FONT_SIZE) {
         r[3] = 4; /* spare MEM1 heap on US Rev 0 */
         loaded = 1;
         api->log("SPM-ZH: font heap selected");
         /* Keep texture objects in our allocation, beyond the DVD read. */
-        r[4] += pages * TEXOBJ_SIZE;
+        r[4] += PAGES * TEXOBJ_SIZE;
         font_base = api->call_original(cpu, alloc);
         return 1;
     }
@@ -73,12 +71,12 @@ static int font_page(SpmCpu *cpu, void *user) {
     uint32_t *r = api->gpr(cpu);
     uint32_t glyph = r[3] & 0xffff;
     if ((glyph >= GLYPHS && glyph < KEY_BASE) || glyph >= KEY_BASE + KEY_COUNT) return 1;
-    uint32_t page = glyph / page_cells;
+    uint32_t page = glyph / PAGE_CELLS;
     if (page == active_page) return 0;
     if (!objects) {
-        objects = font_base + font_size;
+        objects = font_base + FONT_SIZE;
         uint32_t pixels = font_base + PIXELS;
-        for (uint32_t i = 0; i < pages; ++i) {
+        for (uint32_t i = 0; i < PAGES; ++i) {
             uint32_t args[] = {objects + i * TEXOBJ_SIZE, pixels + i * PAGE_BYTES,
                                512, 1024, 0, 0, 0, 0}; /* I4, clamp, no mipmaps */
             api->call(cpu, init_tex, args, 8);
@@ -148,8 +146,7 @@ SPM_MOD_EXPORT int spm_mod_init(const SpmModApi *a) {
     init_tex = a->find_function("GXInitTexObj");
     load_tex = a->find_function("GXLoadTexObj");
     if (!draw || !init_tex || !load_tex || !a->hook(draw, font_page, NULL)) return 0;
-    a->log(pages == 3 ? "SPM-ZH: 24x24, 3 pages, US keyboard" :
-                        "SPM-ZH: 16x16, 2 pages, US keyboard");
+    a->log("SPM-ZH: 24x24, 3 pages, US keyboard");
     return alloc && map && draw_start &&
            a->hook(draw_start, font_matrix, NULL) &&
            a->hook(map, decode, NULL) &&
