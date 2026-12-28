@@ -4,6 +4,7 @@ import argparse
 from collections import defaultdict, deque
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import shutil
@@ -16,6 +17,8 @@ HERE = Path(__file__).resolve().parent
 ENGINE = "587f2c87ff74f0961e08309c1e18feb6ba4f2a557649f4523552973959884c7c"
 SDK = "b49e285cb6951387da01e9dda829eaa5b6d8d191bc20e63bf9ee0ffaef6be751"
 GLYPHS = 2039
+# Reserve the single-byte Œ/œ keys. Neither substitute is a US key or a trail.
+LEADS = bytes(range(128, 160)).replace(b"\x8c", b"\xf7").replace(b"\x9c", b"\xf8")
 TOKEN = re.compile(rb"%[0-9.]*[ds]|<(?:NUM|ITEM|AN_ITEM)>")
 PRINTF = re.compile(rb"%[0-9.]*[ds]")
 
@@ -54,7 +57,7 @@ def wire_table(mapping):
     return table, {code: inverse[glyph] for code, glyph in mapping.items()}
 
 
-def font_data(original, font_size=16, ttf=None, charset=None):
+def font_data(original, font_size=16, ttf=None, charset=None, *, us_font=None):
     if len(original) != 274528 or original[:8] != b"FONTbfn1":
         raise ValueError("Unsupported BFN")
     mapping = dict(struct.iter_unpack(">HH", original[4176:4176 + GLYPHS * 4]))
@@ -70,9 +73,14 @@ def font_data(original, font_size=16, ttf=None, charset=None):
     if font_size == 24:
         from font24 import enlarge
         font = enlarge(font, GLYPHS, ttf, charset)
-        packed = b"ZH24" + packed
     elif font_size != 16 or ttf or charset:
         raise ValueError("Custom fonts require --font-size 24")
+    if us_font is not None:
+        from keyboard_font import KEYS, extend
+        font = extend(font, us_font, font_size)
+        packed = (b"ZK24" if font_size == 24 else b"ZK16") + packed + KEYS
+    elif font_size == 24:
+        packed = b"ZH24" + packed
     return font, packed, encoding
 
 
@@ -90,11 +98,37 @@ def encode(data, mapping):
         if code not in mapping:
             raise ValueError(f"Unmapped code {code:#06x}")
         lead, trail = divmod(mapping[code], 64)
-        out.extend((128 + lead, 160 + trail))
+        out.extend((LEADS[lead], 160 + trail))
     return bytes(out) or b" "  # empty entries can stop the message driver
 
 
+def crag_message(key, value, us):
+    # The Crag event compares the name-entry result against this message.
+    # ACG uses custom two-byte codes. Keep the fix independent of char_list.
+    if key == b"stg5_1_092_01":
+        value = us  # ASCII "please"
+    elif key == b"nameent_04":
+        value = bytes.fromhex("895c 89ad 93fc 8fac 8eca") + b" please"  # 请输入小写
+    elif key in (b"stg5_1_092", b"stg5_1_093", b"stg5_1_094", b"stg5_1_096"):
+        value = value.replace(bytes.fromhex("895c 8d90 8949 89e4 834f"), b"please")  # 请告诉我吧
+        if key == b"stg5_1_094":
+            # Clarify that the player must submit the same word each time.
+            value = value.replace(bytes.fromhex("8959 8e4f 95d5"),  # 说三遍
+                                  bytes.fromhex("848f 8e9f 9373 89ad 93fc"))  # 每次都输入
+            value = value.replace(bytes.fromhex("8178 8148"), bytes.fromhex("8178 8149"))
+        elif key != b"stg5_1_093":
+            # 要说 → 要输入
+            value = value.replace(bytes.fromhex("9776 8959"), bytes.fromhex("9776 89ad 93fc"))
+    elif key == b"stg5_1_095":  # 会回告 → 会告
+        value = value.replace(bytes.fromhex("89ef 89f1 8d90"), bytes.fromhex("89ef 8d90"))
+    elif key == b"stg5_1_095_02":  # 请以以下 → 请按以下
+        value = value.replace(bytes.fromhex("895c 88c8 88c8 89ba"), bytes.fromhex("895c 88c2 88c8 89ba"))
+    return value
+
+
 def adapt(key, value, us):
+    if key.startswith(b"stg5_1_09") or key == b"nameent_04":
+        value = crag_message(key, value, us)
     # CP932 provides reversible character boundaries, not semantic Chinese text.
     s = value.decode("cp932")
     if s.encode("cp932") != value:
@@ -160,10 +194,13 @@ def convert(us, zh, mapping):
 
 
 def generate(us, zh, font_size=16, ttf=None, charset=None):
-    font, table, mapping = font_data(zh["font/papermarioset_JPN.bfn"], font_size, ttf, charset)
+    font, table, mapping = font_data(zh["font/papermarioset_JPN.bfn"], font_size, ttf, charset,
+                                     us_font=us["font/papermarioset_US.bfn"])
     output = {"glyphs.bin": table, "files/font/papermarioset_US.bfn": font}
     total = 0
     for path, original in us.items():
+        if not path.startswith("msg/"):
+            continue
         data, count = convert(original, zh[path.replace("/US/", "/JP/")], mapping)
         output["files/" + path] = data
         total += count
@@ -179,7 +216,7 @@ def plugin(game, work, compile_source):
         path = HERE / "zh.dll"
         if not path.is_file():
             raise ValueError("Missing zh.dll. Use the release kit or --compile in an x64 Native Tools prompt.")
-        return checked(path, "9844cdf688a19f74d90e2d944ef91dcec5c59526506cb4eb0426e254bd26aa98")
+        return checked(path, "08112efee90d2323d93917553b9739238b9f39392d3274d0535bed0f1cfdf0c8")
     checked(game / "mod-sdk/spm_mod_api.h", SDK)
     compiler = shutil.which("cl.exe")
     if not compiler:
@@ -190,12 +227,21 @@ def plugin(game, work, compile_source):
     return (work / "zh.dll").read_bytes()
 
 
-def build(game, zh, output, compile_source=False, check=False, font_size=16, ttf=None, charset=None):
+def build(game, zh, output, compile_source=False, check=False, font_size=16, ttf=None, charset=None,
+          hd_pack=None):
     target = output / "SPM-ZH"
     if not check and target.exists():
         raise ValueError(f"Refusing to overwrite {target}. Choose a new --output directory.")
+    if hd_pack:
+        from hd_pack import read_pack
+        textures = read_pack(hd_pack)
     data = generate(*load_inputs(game, zh), font_size, ttf, charset)
-    print(f"OK: 10 message files, 8527 entries, 2039 glyphs ({font_size}x{font_size}), 3 menu resources")
+    if hd_pack:
+        from hd_pack import prepare
+        data.update(prepare(textures, data["files/font/papermarioset_US.bfn"], font_size, ttf, charset))
+        print(f"HD pack: {len(textures)} texture replacements")
+    print(f"OK: 10 message files, 8527 entries, 2039 glyphs ({font_size}x{font_size}), "
+          "114 US keyboard positions, 3 menu resources")
     if check:
         return
     output.mkdir(parents=True, exist_ok=True)
@@ -210,6 +256,17 @@ def build(game, zh, output, compile_source=False, check=False, font_size=16, ttf
     print(f"Built: {target.resolve()}")
 
 
+def font_options(size, rounded, ttf, charset):
+    if rounded:
+        if size == 16 or ttf:
+            raise ValueError("--rounded selects a 24px system font; omit --ttf and --font-size 16")
+        root = os.environ.get("WINDIR")
+        if not root or not (Path(root) / "Fonts/SIMYOU.TTF").is_file():
+            raise ValueError("Windows YouYuan (SIMYOU.TTF) not found. Use --font-size 24 --ttf instead.")
+        return 24, Path(root) / "Fonts/SIMYOU.TTF", charset or HERE / "char_list.txt"
+    return size or 16, ttf, charset
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--game", required=True, type=Path, help="New Super Paper Bros. root")
@@ -217,14 +274,18 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("out"), help="Parent of SPM-ZH")
     parser.add_argument("--check", action="store_true", help="Validate and convert in memory only")
     parser.add_argument("--compile", action="store_true", help="Compile zh.c with MSVC x64")
-    parser.add_argument("--font-size", type=int, choices=(16, 24), default=16,
+    parser.add_argument("--font-size", type=int, choices=(16, 24),
                         help="Glyph cell size (default: 16). 24 uses three texture pages.")
     parser.add_argument("--ttf", type=Path, help="Optional local font for 24px mode (requires Pillow)")
+    parser.add_argument("--rounded", action="store_true",
+                        help="24px rounded preset using Windows YouYuan (requires Pillow and --charset)")
     parser.add_argument("--charset", type=Path, help="ACG char_list.txt matching the original BFN, for --ttf")
+    parser.add_argument("--hd-pack", type=Path, help="Optional original ACG HD texture archive (Wii.zip)")
     args = parser.parse_args()
     try:
+        options = font_options(args.font_size, args.rounded, args.ttf, args.charset)
         build(args.game.resolve(), args.zh.resolve(), args.output.resolve(), args.compile, args.check,
-              args.font_size, args.ttf, args.charset)
+              *options, hd_pack=args.hd_pack)
     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
         sys.exit(f"Error: {exc}")
 

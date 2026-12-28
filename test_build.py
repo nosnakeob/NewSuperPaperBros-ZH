@@ -30,6 +30,68 @@ def synthetic_font():
 
 
 class FontTests(unittest.TestCase):
+    def test_rounded_preset_uses_local_font_and_preserves_the_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            charset = root / "char_list.txt"
+            font = root / "Fonts/SIMYOU.TTF"
+            with patch.dict("os.environ", {"WINDIR": str(root)}):
+                self.assertEqual(build.font_options(None, False, None, None), (16, None, None))
+                with self.assertRaisesRegex(ValueError, "SIMYOU"):
+                    build.font_options(None, True, None, charset)
+                font.parent.mkdir()
+                font.touch()
+                self.assertEqual(build.font_options(None, True, None, charset), (24, font, charset))
+                for size, ttf in ((16, None), (24, Path("other.ttf"))):
+                    with self.assertRaisesRegex(ValueError, "rounded"):
+                        build.font_options(size, True, ttf, charset)
+
+    def test_keyboard_ligatures_cannot_start_a_chinese_pair(self):
+        for slot, first in ((12 * 64, 0xf7), (28 * 64, 0xf8)):
+            self.assertEqual(build.encode(b"\x81\x40", {0x8140: slot}), bytes((first, 0xa0)))
+
+    def test_all_printable_us_keys_use_the_same_font_in_both_sizes(self):
+        # Include the two US custom symbols stored in the Ð and Þ positions.
+        extra = "&Œœ¡¿ÀÁÄÇÈÉÌÍÐÑÒÓÖÙÚÜÞßàáâäçèéêëìíîïñòóôöùúûü".encode("cp1252")
+        layout = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-/.!,?"
+        keys = bytes(sorted(layout + extra))
+        self.assertEqual(len(keys), 113)  # 114 cells including the space
+        # A small, synthetic BFN with a direct array and sparse MAP1.
+        us = bytearray(1024 + 65536)
+        struct.pack_into(">4sI4H", us, 416, b"MAP1", 32, 2, 33, 33, 1)
+        struct.pack_into(">4sI4H", us, 448, b"MAP1", 544, 3, 38, 252, len(keys)-1)
+        struct.pack_into(">4sI4HI5H", us, 992, b"GLY1", 65568,
+                         0, 161, 24, 24, 65536, 0, 21, 8, 512, 256)
+        for i, code in enumerate(keys):
+            if i:
+                struct.pack_into(">HH", us, 464 + (i - 1) * 4, code, i)
+            us[76 + 2*i:78 + 2*i] = bytes((4, 16))
+            # An 8x8 mark in the middle of every key, across several rows.
+            y, x = divmod(i, 21)
+            pos = 1024 + (3*y + 1)*2048 + (3*x + 1)*32
+            us[pos:pos+32] = b"\xff" * 32
+        for size in (16, 24):
+            base, _, _ = build.font_data(synthetic_font(), size)
+            font, table, _ = build.font_data(synthetic_font(), size, us_font=us)
+            self.assertEqual(table[-113:], keys)
+            self.assertEqual(table[:4], b"ZK16" if size == 16 else b"ZK24")
+            self.assertEqual(struct.unpack_from(">I", font, 8)[0], len(font))
+            self.assertEqual(struct.unpack_from(">H", font, 74)[0], 2160)
+            start = font.index(b"GLY1") + 32
+            self.assertEqual(font[start:start+262144], base[12384:12384+262144])
+            for key in range(2048, 2161):
+                self.assertGreater(font[77 + key*2], 0)
+                cols, rows = 512 // size, 1024 // size
+                page, cell = divmod(key, cols * rows)
+                y, x = divmod(cell, cols)
+                offset = start + page * 262144 + (y*size//8)*2048 + (x*size//8)*32
+                ink = [j for j in range(size) if any(
+                    font[offset + (j//8)*2048 + (j%8)*4 + k*32 + b]
+                    for k in range(size//8) for b in range(4))]
+                self.assertTrue(ink, key)
+                self.assertGreaterEqual(min(ink), 2)
+                self.assertLess(max(ink), size - 1)
+
     def test_legacy_font_stays_byte_compatible(self):
         source = synthetic_font()
         font, table, _ = build.font_data(source)
@@ -104,7 +166,100 @@ class FontTests(unittest.TestCase):
                 build.font_data(synthetic_font(), 24, Path("test.ttf"), charset)
 
 
+class TextureTests(unittest.TestCase):
+    def test_prompt_fits_us_layout_and_excludes_the_duplicate_button(self):
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional HD pack requires Pillow")
+        from hd_pack import start_prompt
+        mask = Image.new("RGBA", (948, 120))
+        mask.paste("white", (12, 20, 275, 100))
+        mask.paste("red", (300, 20, 946, 100))
+        result = start_prompt(mask)
+        self.assertEqual(result.width, result.height * 3)
+        self.assertEqual(result.getchannel("A").getbbox()[2] - result.getchannel("A").getbbox()[0], 263)
+        self.assertNotIn((255, 0, 0, 255), [pixel for _, pixel in result.getcolors()])
+
+    def test_hd_pages_preserve_both_blank_cells_and_third_page_keys(self):
+        try:
+            from PIL import Image
+            import xxhash
+        except ImportError:
+            self.skipTest("Optional 24px HD pack requires Pillow and xxhash")
+        from hd_pack import page_masks
+        from font24 import PAGE, write_tile
+        # Three different I4 pages, with a keyboard key outside ACG's range.
+        buf = bytearray(3 * PAGE)
+        for index in (1, 882, 1764, 2048):
+            write_tile(buf, index, bytes(72) + bytes([15]) * 480 + bytes(24), start=0)
+        source = Image.new("L", (2048, 4096), 255)
+        pages = page_masks(buf, source)
+        for number, (name, mask) in enumerate(pages):
+            expected = xxhash.xxh64_hexdigest(buf[number*PAGE:(number+1)*PAGE])
+            self.assertEqual(name, f"tex1_512x1024_{expected}_0.png")
+            self.assertEqual(mask.size, (2048, 4096))
+            self.assertEqual(mask.getpixel((96 if number == 0 else 0, 48)), 255)
+            self.assertIsNone(mask.crop((0, 0, 2048, 12)).getbbox())
+            if number == 2:
+                for index in (2039, 2040, 2048):
+                    row, col = divmod(index - 1764, 21)
+                    self.assertEqual(mask.getpixel((col*96+48, row*96+48)), 255 if index == 2048 else 0)
+        self.assertEqual(number, 2)
+
+    def test_unrecognized_hd_pack_is_rejected_before_writing(self):
+        from hd_pack import read_pack
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            pack = root / "Wii.zip"
+            pack.write_bytes(b"unrelated archive")
+            with self.assertRaisesRegex(ValueError, "HD pack"):
+                read_pack(pack)
+            self.assertEqual(list(root.iterdir()), [pack])
+
+    def test_texture_targets_match_the_us_hud_and_title(self):
+        from hd_pack import target_name
+        self.assertEqual(target_name("tex1_216x56_0c757eca1097f76f_5.png"),
+                         "tex1_216x56_ba664351672660cb_5.png")
+        self.assertEqual(target_name("tex1_160x56_1cf0f4f651bc15be_5.png"),
+                         "tex1_160x56_d999449f4e1f8a4b_5.png")
+        self.assertEqual(target_name("tex1_360x184_a3923341d8a5f4d3_5.png"),
+                         "tex1_360x184_a12eec40894a28da_5.png")
+        menu = "tex1_128x32_48d95a810de7d0bb_14.png"
+        self.assertEqual(target_name(menu), menu)
+        for bad in ("../" + menu, "a/" + menu, "foo.dll"):
+            with self.assertRaises(ValueError):
+                target_name(bad)
+
+
 class ConversionTests(unittest.TestCase):
+    def test_crag_password_and_all_hints_match_the_us_keyboard(self):
+        # ACG's five-character answer cannot be entered on the US keyboard.
+        phrase = bytes.fromhex("895c 8d90 8949 89e4 834f")
+        self.assertEqual(build.adapt(b"stg5_1_092_01", phrase, b"please"), b"please")
+        prompt = build.adapt(b"nameent_04", b"old", b'Say "please"!')
+        self.assertIn(b"please", prompt)
+        self.assertIn(bytes.fromhex("8fac 8eca"), prompt)  # 小写
+        for key in (b"stg5_1_092", b"stg5_1_093", b"stg5_1_094", b"stg5_1_096"):
+            hint = b"<p>\n" + phrase + b"\n<wait 250>\n<k>"
+            self.assertEqual(build.adapt(key, hint, b"US"), hint.replace(phrase, b"please"))
+        self.assertEqual(build.adapt(b"other", phrase, b"US"), phrase)
+        self.assertEqual(build.adapt(b"nameent_05", b"other", b"US"), b"other")
+
+    def test_crag_three_submissions_are_an_instruction(self):
+        # 说三遍『请告诉我吧』？ → 每次都输入『please』！
+        hint = bytes.fromhex("8959 8e4f 95d5 8177 895c 8d90 8949 89e4 834f 8178 8148")
+        expected = bytes.fromhex("848f 8e9f 9373 89ad 93fc 8177") + b"please" + bytes.fromhex("8178 8149")
+        self.assertEqual(build.adapt(b"stg5_1_094", hint, b"US"), expected)
+
+    def test_crag_reward_corrects_typos_without_changing_the_block_sequence(self):
+        # 会回告 → 会告, 请以以下 → 请按以下
+        self.assertEqual(build.adapt(b"stg5_1_095", bytes.fromhex("89ef 89f1 8d90"), b"US"),
+                         bytes.fromhex("89ef 8d90"))
+        steps = b"\n<k>\n<p>\nA<wait 250>B<wait 250>C\n<k>"
+        self.assertEqual(build.adapt(b"stg5_1_095_02", bytes.fromhex("895c 88c8 88c8 89ba") + steps, b"US"),
+                         bytes.fromhex("895c 88c2 88c8 89ba") + steps)
+
     def test_wire_bijection_and_legacy_pairs(self):
         codes = {0x81A0: 1, 0x81A1: 2}
         codes.update({0x9000 + i: g for i, g in enumerate([0] + list(range(3, 66)))})
