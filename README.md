@@ -1,19 +1,31 @@
-<h1 align="center">超级纸片马里奥 · PC 版中文适配</h1>
+# 超级纸片马里奥 PC 模组
+
+适用于 [New Super Paper Bros. v1.0.8](https://github.com/josiahg2502-glitch/NewSuperPaperBros/releases/tag/v1.0.8) 的 Windows x64 美版（R8PE01 Rev 0）。三个模组可以单独使用，也可以一起启用。
+
+| 模组 | 功能 | 下载 |
+| --- | --- | --- |
+| SPM-ZH | 简体中文对话、菜单、高清幼圆字库和输入键盘 | [汉化工具包](https://github.com/nosnakeob/NewSuperPaperBros-Mods/releases/latest/download/SPM-ZH-windows-x64.zip) |
+| SPM-Rumble | 将游戏的震动信号传给支持震动的手柄 | [手柄震动](https://github.com/nosnakeob/NewSuperPaperBros-Mods/releases/latest/download/SPM-Rumble-windows-x64.zip) |
+| SPM-Double | 新获得的经验和金币翻倍，消费和扣减保持原值 | [双倍收益](https://github.com/nosnakeob/NewSuperPaperBros-Mods/releases/latest/download/SPM-Double-windows-x64.zip) |
+
+[汉化安装](#安装) · [常见问题](#常见问题) · [开发与构建](#开发与构建) · [English](#english)
+
+## 安装手柄震动或双倍收益
+
+1. 退出游戏，解压所需的压缩包。两个模组都不依赖汉化或 Python。
+2. 将解压出的 `SPM-Rumble` 或 `SPM-Double` 文件夹放进 `engine/UserData/mods/`。以震动为例，最终路径为 `engine/UserData/mods/SPM-Rumble/code/Rumble.dll`。
+3. 在启动器 **Mods** 页勾选对应模组，再启动游戏。要停用时取消勾选并重启。
+
+**手柄震动**跟随游戏发给一号玩家的震动信号，使用首个接受震动的已打开 SDL 手柄。请在 Mods 页独立控制该功能。连续震动约 2.7 秒后会自动停止，直到游戏发出新的震动请求。
+
+**双倍收益**只翻倍通过奖励接口增加的数值。读档和直接设置余额不触发翻倍，金币仍以 999 为上限。画面可能显示原始奖励，请以入账数值为准。停用后，已保存的收益会保留。
+
+## 简体中文模组
+
+汉化工具将已有的 Wii 汉化资源转换为 PC 模组。下方展示的是安装后的效果。
 
 <p align="center">
-  将已有的 Wii 汉化资源转换成 <a href="https://github.com/josiahg2502-glitch/NewSuperPaperBros">New Super Paper Bros.</a> 简体中文模组
-</p>
-
-<p align="center">
-  <strong><a href="https://github.com/nosnakeob/NewSuperPaperBros-ZH/releases/latest/download/SPM-ZH-windows-x64.zip">下载 Windows x64 工具包</a></strong>
-  · <a href="#安装">安装指南</a>
-  · <a href="#圆体与高清贴图">圆体与高清贴图</a>
-  · <a href="#常见问题">常见问题</a>
-  · <a href="#english">English</a>
-</p>
-
-<p align="center">
-  <a href="screenshots/dialogue.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/dialogue.png" width="100%" alt="峡谷镇的居民对话，24×24 幼圆加粗，长句完整显示在对话框内"></a>
+  <a href="screenshots/dialogue.png"><img src="screenshots/dialogue.png" width="100%" alt="峡谷镇的居民对话，24×24 幼圆加粗，长句完整显示在对话框内"></a>
 </p>
 
 以上为 **24×24 幼圆加粗 + 中文高清贴图** 的游戏实测画面。[按截图效果生成](#圆体与高清贴图) · [查看原图](screenshots/)
@@ -24,15 +36,15 @@
     <th width="50%">存档命名</th>
   </tr>
   <tr>
-    <td width="50%"><a href="screenshots/title.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/title.png" width="100%" alt="标题画面中的中文标识和请按下 ② 提示"></a></td>
-    <td width="50%"><a href="screenshots/keyboard.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/keyboard.png" width="100%" alt="补齐重音字母、连字、爱心和星形等字符的美版键盘"></a></td>
+    <td width="50%"><a href="screenshots/title.png"><img src="screenshots/title.png" width="100%" alt="标题画面中的中文标识和请按下 ② 提示"></a></td>
+    <td width="50%"><a href="screenshots/keyboard.png"><img src="screenshots/keyboard.png" width="100%" alt="补齐重音字母、连字、爱心和星形等字符的美版键盘"></a></td>
   </tr>
 </table>
 
 <details>
 <summary>查看计分栏、暂停菜单与读档画面</summary>
 
-<a href="screenshots/hud.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/hud.png" width="100%" alt="屏幕上方显示分数与金币，屏幕下方显示搜查方法和菜单画面"></a>
+<a href="screenshots/hud.png"><img src="screenshots/hud.png" width="100%" alt="屏幕上方显示分数与金币，屏幕下方显示搜查方法和菜单画面"></a>
 
 <table>
   <tr>
@@ -40,8 +52,8 @@
     <th width="50%">读档确认</th>
   </tr>
   <tr>
-    <td width="50%"><a href="screenshots/menu.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/menu.png" width="100%" alt="暂停菜单中的角色、精灵、道具和属性说明"></a></td>
-    <td width="50%"><a href="screenshots/confirm.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/confirm.png" width="100%" alt="读取数据 1 的提示框和底部中文按钮"></a></td>
+    <td width="50%"><a href="screenshots/menu.png"><img src="screenshots/menu.png" width="100%" alt="暂停菜单中的角色、精灵、道具和属性说明"></a></td>
+    <td width="50%"><a href="screenshots/confirm.png"><img src="screenshots/confirm.png" width="100%" alt="读取数据 1 的提示框和底部中文按钮"></a></td>
   </tr>
 </table>
 
@@ -77,7 +89,7 @@ files/
 
 ### 1. 下载并解压
 
-在 [Releases](https://github.com/nosnakeob/NewSuperPaperBros-ZH/releases/latest) 下载 **`SPM-ZH-windows-x64.zip`**，解压到单独的目录。这个包已包含 `zh.dll`，可以直接使用。GitHub 自动生成的 Source code 包需要自行编译。
+在 [Releases](https://github.com/nosnakeob/NewSuperPaperBros-Mods/releases/latest) 下载 **`SPM-ZH-windows-x64.zip`**，解压到单独的目录。这个包已包含 `zh.dll`，可以直接使用。GitHub 自动生成的 Source code 包需要自行编译。
 
 ### 2. 生成中文模组
 
@@ -86,7 +98,7 @@ files/
 确认 Windows 已安装幼圆（`%WINDIR%\Fonts\SIMYOU.TTF`）。将以下两个文件按所示名称放在 `build.py` 旁边。
 
 - [`char_list.txt`](https://github.com/Qi-Busiyi-Hanhuazu/SuperPaperMarioChsLocalizationRevise/blob/f110bc7e448212634d1b0aae8a2bd9fed4f079d4/acg_hanhuazu/char_list.txt) 是原 ACG 字库的字符表。下载原始文件，保留开头的空格和字符顺序。
-- [`Wii.zip`](https://github.com/user-attachments/files/36901354/Wii.zip) 是 [#1 中提供的中文高清贴图包](https://github.com/nosnakeob/NewSuperPaperBros-ZH/issues/1#issuecomment-8130958097)，出处见[原作者视频](https://www.bilibili.com/video/BV1G3411F7Fy/)。保存为 `Wii.zip`，请勿解压或重新打包。
+- [`Wii.zip`](https://github.com/user-attachments/files/36901354/Wii.zip) 是 [#1 中提供的中文高清贴图包](https://github.com/nosnakeob/NewSuperPaperBros-Mods/issues/1#issuecomment-8130958097)，出处见[原作者视频](https://www.bilibili.com/video/BV1G3411F7Fy/)。保存为 `Wii.zip`，请勿解压或重新打包。
 
 在工具包目录打开 PowerShell。首次使用时安装依赖，然后将示例中的两个路径换成自己的路径。
 
@@ -135,8 +147,8 @@ engine/UserData/mods/SPM-ZH/
     <th width="50%">键盘输入</th>
   </tr>
   <tr>
-    <td width="50%"><a href="screenshots/crag.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/crag.png" width="100%" alt="5-1 居民要求输入 please"></a></td>
-    <td width="50%"><a href="screenshots/input.png"><img src="https://cdn.jsdelivr.net/gh/nosnakeob/NewSuperPaperBros-ZH@8b17f48b60eb1ac5ed19c38db4050fd814eb0f66/screenshots/input.png" width="100%" alt="键盘下方提示请输入小写 please，输入栏已有六个字母"></a></td>
+    <td width="50%"><a href="screenshots/crag.png"><img src="screenshots/crag.png" width="100%" alt="5-1 居民要求输入 please"></a></td>
+    <td width="50%"><a href="screenshots/input.png"><img src="screenshots/input.png" width="100%" alt="键盘下方提示请输入小写 please，输入栏已有六个字母"></a></td>
   </tr>
 </table>
 
@@ -187,6 +199,18 @@ engine/UserData/mods/
 
 ## 开发与构建
 
+### 手柄震动和双倍收益
+
+在 Visual Studio 2022 的 **x64 Native Tools Command Prompt** 中进入仓库根目录。第一个参数是包含 `mod-sdk` 的游戏目录，第二个参数是尚不存在的输出目录。
+
+```bat
+mods\build.cmd "D:\Games\NewSuperPaperBros" "build-mods"
+```
+
+脚本编译 [Rumble.c](mods/Rumble.c) 和 [Double.c](mods/Double.c)。只需将输出中的两个 `SPM-*` 目录按需复制到模组目录。
+
+### 中文模组
+
 <details>
 <summary>从源码编译插件并运行测试</summary>
 
@@ -221,9 +245,11 @@ python build.py --game "D:\Games\NewSuperPaperBros" --zh "D:\SPM-CN\files" --com
 
 ## English
 
-An unofficial Simplified Chinese localization adapter for New Super Paper Bros. v1.0.8 on Windows x64. Supply your own imported US Rev 0 game (R8PE01) and extracted Chinese fan translation resources (R8PC01).
+Install **SPM-Rumble** for controller vibration or **SPM-Double** for double XP and coin gains. Extract the desired SPM folder into `engine/UserData/mods/`, enable it in Mods and restart. Both work independently of the Chinese localization.
 
-1. Download and extract the [Windows kit](https://github.com/nosnakeob/NewSuperPaperBros-ZH/releases/latest/download/SPM-ZH-windows-x64.zip). Python 3.12 is recommended.
+**SPM-ZH** is an unofficial Simplified Chinese localization adapter for New Super Paper Bros. v1.0.8 on Windows x64. Supply your own imported US Rev 0 game (R8PE01) and extracted Chinese fan translation resources (R8PC01).
+
+1. Download and extract the [Windows kit](https://github.com/nosnakeob/NewSuperPaperBros-Mods/releases/latest/download/SPM-ZH-windows-x64.zip). Python 3.12 is recommended.
 2. Install Windows YouYuan (`SIMYOU.TTF`) and run `python -m pip install Pillow xxhash`. Place the original [char_list.txt and Wii.zip](#圆体与高清贴图) beside `build.py`.
 3. Run `python build.py --game <PC-root> --zh <extracted-files-directory>`. The tool builds a single 24×24 rounded HD mod. Source builds require `--compile` in the VS 2022 x64 Native Tools prompt.
 4. Move the old mod outside the mods folder, copy the entire `out/SPM-ZH` folder into `engine/UserData/mods`, enable the mod and texture replacements, then restart.
@@ -232,6 +258,6 @@ The mod restores the 45 missing name-entry characters and corrects the Chapter 5
 
 ## 致谢与许可
 
-译文、字库和中文菜单来自原 Wii 民间汉化团队。感谢原汉化作者、高清贴图制作者和 PC 移植项目的开发者，也感谢 [Darth-Koopa 在 #1 中提供的截图和复测建议](https://github.com/nosnakeob/NewSuperPaperBros-ZH/issues/1)。本项目只做移植适配，与任天堂、上游项目和原汉化团队均无隶属关系。
+译文、字库和中文菜单来自原 Wii 民间汉化团队。感谢原汉化作者、高清贴图制作者和 PC 移植项目的开发者，也感谢 [Darth-Koopa 在 #1 中提供的截图和复测建议](https://github.com/nosnakeob/NewSuperPaperBros-Mods/issues/1)。本项目与任天堂、上游项目和原汉化团队均无隶属关系。
 
 [MIT](LICENSE) 仅适用于本项目原创代码和文档。截图用于展示适配效果，画面中的游戏内容、汉化资源及上游 SDK 的权利归各自权利人所有。请使用自己有权使用的资源。
