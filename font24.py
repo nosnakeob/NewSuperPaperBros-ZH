@@ -62,6 +62,11 @@ def mask_renderer(ttf, charset, hd=False):
         char = chars[index]
         if char.isspace():
             return Image.new("L", (cell, cell))
+        # YouYuan draws U+FF5E as a straight overline. Keep its advance,
+        # but use the curved ASCII tilde from the same face for both atlases.
+        wave = char == "～"
+        if wave:
+            char = "~"
         mask = bytes(face.getmask(char))
         if not any(mask) or mask == missing:
             return None
@@ -74,6 +79,10 @@ def mask_renderer(ttf, charset, hd=False):
         y = max(-top, min(height - bottom, baseline))
         image = Image.new("L", (width, height))
         ImageDraw.Draw(image).text((x, y), char, font=face, fill=255, stroke_width=stroke)
+        if wave:
+            ink = image.crop(image.getbbox()).resize((84, 24), Image.Resampling.LANCZOS)
+            image = Image.new("L", (cell, cell))
+            image.paste(ink, (6, 36))
         if not hd and image.size != (24, 24):
             return image.resize((24, 24), Image.Resampling.LANCZOS)
         return image

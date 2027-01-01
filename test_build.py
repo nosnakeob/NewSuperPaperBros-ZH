@@ -30,6 +30,27 @@ def synthetic_font():
 
 
 class FontTests(unittest.TestCase):
+    def test_fullwidth_tilde_is_a_centered_wave(self):
+        import hashlib
+        import font24
+        try:
+            face = build.rounded_font()
+        except ValueError:
+            self.skipTest("Requires Windows YouYuan")
+        with tempfile.TemporaryDirectory() as tmp:
+            charset = Path(tmp) / "chars.txt"
+            charset.write_text("～", encoding="utf8")
+            with patch.object(font24, "CHARSET", hashlib.sha256("～".encode()).hexdigest()):
+                for hd in (False, True):
+                    image = font24.mask_renderer(face, charset, hd)(0)
+                    size = image.width
+                    left, top, right, bottom = image.point(lambda v: 255 if v > 100 else 0).getbbox()
+                    self.assertGreater(top, size // 4)
+                    self.assertLess(bottom, size * 3 // 4)
+                    def peak(x):
+                        return max(range(size), key=lambda y: image.getpixel((x, y)))
+                    self.assertGreater(abs(peak(size // 4) - peak(3 * size // 4)), size // 16)
+
     def test_requires_youyuan(self):
         with tempfile.TemporaryDirectory() as tmp:
             font = Path(tmp) / "Fonts/SIMYOU.TTF"
